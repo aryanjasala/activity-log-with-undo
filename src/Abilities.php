@@ -151,7 +151,7 @@ final class Abilities implements Service {
 				'undo_of'      => array( 'type' => array( 'integer', 'null' ) ),
 				'agent'        => array(
 					'type'        => array( 'object', 'null' ),
-					'description' => 'For a change an AI agent made after a person approved it in Agent Governance: name, request, approved_by and approver.',
+					'description' => 'For a change an AI agent made after a person approved it in Axle Agent Approvals: name, request, approved_by and approver.',
 				),
 			),
 		);

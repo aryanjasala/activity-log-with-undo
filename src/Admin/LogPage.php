@@ -343,7 +343,7 @@ final class LogPage implements Service {
 	}
 
 	/**
-	 * Which agent made a change, and who approved it, for an approved Agent Governance request.
+	 * Which agent made a change, and who approved it, for an approved Axle Agent Approvals request.
 	 *
 	 * @param Entry $entry Entry.
 	 * @return string Plain text, or '' when no agent was involved.
@@ -1340,7 +1340,7 @@ final class LogPage implements Service {
 						<tr><th scope="row"><?php esc_html_e( 'Source', 'activity-log-with-undo' ); ?></th><td><code dir="ltr"><?php echo esc_html( $entry->actor_via ); ?></code></td></tr>
 						<tr><th scope="row"><?php esc_html_e( 'Change set', 'activity-log-with-undo' ); ?></th><td><code dir="ltr"><?php echo esc_html( $entry->change_set ); ?></code></td></tr>
 						<?php if ( $entry->agent_request ) : ?>
-							<tr><th scope="row"><?php esc_html_e( 'Agent Governance request', 'activity-log-with-undo' ); ?></th><td><code dir="ltr"><?php echo esc_html( (string) $entry->agent_request ); ?></code></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Axle Agent Approvals request', 'activity-log-with-undo' ); ?></th><td><code dir="ltr"><?php echo esc_html( (string) $entry->agent_request ); ?></code></td></tr>
 						<?php endif; ?>
 					</tbody>
 				</table>
