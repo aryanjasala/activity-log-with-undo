@@ -647,26 +647,49 @@ test.describe( 'Activity Log with Undo', () => {
 		wp( 'option', 'update', 'blogdescription', 'Just another site' );
 	} );
 
-	test( 'a change an AI agent made after someone approved it in Agent Governance names the agent and the approver', async ( { page } ) => {
-		// What Agent Governance does when an admin approves a held request: these two actions around the run.
-		wpEval( `
-			wp_set_current_user( 1 );
-			do_action( 'agent_governance_request_approved', array( 'id' => 7, 'agent' => 'Claude', 'identity' => 'app:e2e', 'via' => 'app-password', 'user_id' => 1 ), 1 );
-			update_option( 'blogname', 'Written by an agent' );
-			do_action( 'agent_governance_request_executed', array( 'id' => 7 ), true );
-			update_option( 'blogdescription', 'Written after' );
-		` );
-		const [ after, byAgent ] = entries();
-		const shown = JSON.parse( wp( 'activity-log-with-undo', 'show', String( byAgent.id ), '--format=json' ) )[ 0 ];
-		expect( shown.agent ).toEqual( { name: 'Claude', request: 7, approved_by: 1, approver: 'admin' } );
-		expect( JSON.parse( wp( 'activity-log-with-undo', 'show', String( after.id ), '--format=json' ) )[ 0 ].agent ).toBeNull();
-		expect( JSON.parse( sql( `SELECT agent, agent_request, approved_by FROM wp_activity_log_with_undo WHERE id = ${ byAgent.id }` ) )[ 0 ] ).toEqual( [ 'Claude', '7', '1' ] );
+	// Axle Agent Approvals fires these two actions around the run of a request an admin approved. Version 1.0.0, called
+	// Agent Governance, fired them under its old name; sites still running it keep working.
+	for ( const [ plugin, prefix ] of [ [ 'Axle Agent Approvals', 'axle_agent_approvals' ], [ 'Agent Governance 1.0.0', 'agent_governance' ] ] ) {
+		test( `a change an AI agent made after someone approved it in ${ plugin } names the agent and the approver`, async ( { page } ) => {
+			wpEval( `
+				wp_set_current_user( 1 );
+				do_action( '${ prefix }_request_approved', array( 'id' => 7, 'agent' => 'Claude', 'identity' => 'app:e2e', 'via' => 'app-password', 'user_id' => 1 ), 1 );
+				update_option( 'blogname', 'Written by an agent' );
+				do_action( '${ prefix }_request_executed', array( 'id' => 7 ), true );
+				update_option( 'blogdescription', 'Written after' );
+			` );
+			const [ after, byAgent ] = entries();
+			const shown = JSON.parse( wp( 'activity-log-with-undo', 'show', String( byAgent.id ), '--format=json' ) )[ 0 ];
+			expect( shown.agent ).toEqual( { name: 'Claude', request: 7, approved_by: 1, approver: 'admin' } );
+			expect( JSON.parse( wp( 'activity-log-with-undo', 'show', String( after.id ), '--format=json' ) )[ 0 ].agent ).toBeNull();
+			expect( JSON.parse( sql( `SELECT agent, agent_request, approved_by FROM wp_activity_log_with_undo WHERE id = ${ byAgent.id }` ) )[ 0 ] ).toEqual( [ 'Claude', '7', '1' ] );
 
-		await page.goto( PAGE );
-		await expect( page.locator( 'tr', { has: page.locator( `#alu-entry-${ byAgent.id }` ) } ).locator( '.alu-agent' ) ).toHaveText( 'Claude, request #7, approved by admin' );
-		await expect( page.locator( 'tr', { has: page.locator( `#alu-entry-${ after.id }` ) } ).locator( '.alu-agent' ) ).toHaveCount( 0 );
-		await page.goto( `${ PAGE }&entry=${ byAgent.id }` );
-		await expect( page.locator( '.alu-facts .alu-agent' ) ).toContainText( 'Claude, request #7, approved by admin' );
+			await page.goto( PAGE );
+			await expect( page.locator( 'tr', { has: page.locator( `#alu-entry-${ byAgent.id }` ) } ).locator( '.alu-agent' ) ).toHaveText( 'Claude, request #7, approved by admin' );
+			await expect( page.locator( 'tr', { has: page.locator( `#alu-entry-${ after.id }` ) } ).locator( '.alu-agent' ) ).toHaveCount( 0 );
+			await page.goto( `${ PAGE }&entry=${ byAgent.id }` );
+			await expect( page.locator( '.alu-facts .alu-agent' ) ).toContainText( 'Claude, request #7, approved by admin' );
+			wp( 'option', 'update', 'blogname', 'E2E' );
+			wp( 'option', 'update', 'blogdescription', 'Just another site' );
+		} );
+	}
+
+	test( 'an approval heard under both the new and the old action names is recorded once', () => {
+		const heard = wpEval( `
+			wp_set_current_user( 1 );
+			add_filter( 'activity_log_with_undo_agent_context', function ( $agent ) { $GLOBALS['alu_e2e_heard'] = ( $GLOBALS['alu_e2e_heard'] ?? 0 ) + 1; return $agent; } );
+			do_action( 'axle_agent_approvals_request_approved', array( 'id' => 8, 'agent' => 'Claude' ), 1 );
+			do_action( 'agent_governance_request_approved', array( 'id' => 8, 'agent' => 'Claude' ), 1 );
+			update_option( 'blogname', 'Written by an agent' );
+			do_action( 'axle_agent_approvals_request_executed', array( 'id' => 8 ), true );
+			do_action( 'agent_governance_request_executed', array( 'id' => 8 ), true );
+			update_option( 'blogdescription', 'Written after' );
+			echo (int) $GLOBALS['alu_e2e_heard'];
+		` );
+		expect( heard ).toBe( '1' );
+		const [ after, byAgent ] = entries();
+		expect( JSON.parse( wp( 'activity-log-with-undo', 'show', String( byAgent.id ), '--format=json' ) )[ 0 ].agent ).toMatchObject( { name: 'Claude', request: 8, approved_by: 1 } );
+		expect( JSON.parse( wp( 'activity-log-with-undo', 'show', String( after.id ), '--format=json' ) )[ 0 ].agent ).toBeNull();
 		wp( 'option', 'update', 'blogname', 'E2E' );
 		wp( 'option', 'update', 'blogdescription', 'Just another site' );
 	} );

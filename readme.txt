@@ -85,7 +85,7 @@ Turn on "Undo last change" in the admin bar to undo your own most recent change 
 
 On WordPress 6.9 and later, nine abilities let an agent list the activity, list one post's activity, read one change with its before and after state and undo it. It can also preview a roll back (read-only) and run it, list the alert rules, turn one on or off and send a test alert. None of them returns a webhook URL. Undo refuses when things changed since, unless the agent passes `force`.
 
-With Agent Governance active, a change an agent made after someone approved its request says which agent it was, the request number, and who approved it.
+With Axle Agent Approvals active, a change an agent made after someone approved its request says which agent it was, the request number, and who approved it.
 
 = External services =
 

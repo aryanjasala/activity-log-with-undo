@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * Works out how a change was made (admin, REST, application password,
  * WP-CLI, cron, XML-RPC or an ability), whether a person started it, the IP
  * address to store, and which AI agent and approver are behind it when
- * Agent Governance runs a request someone approved.
+ * Axle Agent Approvals runs a request someone approved.
  */
 final class Context implements Service {
 
@@ -41,11 +41,18 @@ final class Context implements Service {
 	private bool $app_password = false;
 
 	/**
-	 * The Agent Governance request being run after its approval, if any.
+	 * The Axle Agent Approvals request being run after its approval, if any.
 	 *
 	 * @var array{agent: string, request: int, approved_by: int}|null
 	 */
 	private ?array $agent = null;
+
+	/**
+	 * ID of the approved request being run, 0 for none.
+	 *
+	 * @var int
+	 */
+	private int $agent_request = 0;
 
 	/**
 	 * Sets up the context.
@@ -64,23 +71,33 @@ final class Context implements Service {
 		add_action( 'wp_after_execute_ability', array( $this, 'ability_ended' ) );
 		add_action( 'application_password_did_authenticate', array( $this, 'app_password_used' ) );
 
-		// Agent Governance runs a held agent call right after someone approves it.
+		// Axle Agent Approvals runs a held agent call right after someone approves it.
+		add_action( 'axle_agent_approvals_request_approved', array( $this, 'agent_request_approved' ), 10, 2 );
+		add_action( 'axle_agent_approvals_request_executed', array( $this, 'agent_request_done' ) );
+		// The same actions in 1.0.0, when it was called Agent Governance.
 		add_action( 'agent_governance_request_approved', array( $this, 'agent_request_approved' ), 10, 2 );
 		add_action( 'agent_governance_request_executed', array( $this, 'agent_request_done' ) );
 	}
 
 	/**
-	 * Agent Governance approved a held agent request and is about to run it.
+	 * Axle Agent Approvals approved a held agent request and is about to run it.
 	 *
 	 * @param mixed $request     The request row: id, agent, identity, via, user_id.
 	 * @param mixed $approver_id Who approved it.
 	 */
 	public function agent_request_approved( $request, $approver_id = 0 ): void {
 		$request = is_array( $request ) ? $request : array();
-		$label   = (string) ( $request['agent'] ?? '' );
-		$agent   = array(
+		$id      = max( 0, (int) ( $request['id'] ?? 0 ) );
+		// The same approval heard under both action names is handled once.
+		if ( $id > 0 && $id === $this->agent_request ) {
+			return;
+		}
+
+		$this->agent_request = $id;
+		$label               = (string) ( $request['agent'] ?? '' );
+		$agent               = array(
 			'agent'       => '' !== $label ? $label : (string) ( $request['identity'] ?? '' ),
-			'request'     => (int) ( $request['id'] ?? 0 ),
+			'request'     => $id,
 			'approved_by' => (int) $approver_id,
 		);
 
@@ -89,8 +106,8 @@ final class Context implements Service {
 		 *
 		 * Return an empty array to record nothing.
 		 *
-		 * @param array $agent       agent (its name), request (Agent Governance request ID), approved_by (user ID).
-		 * @param array $request     The Agent Governance request row.
+		 * @param array $agent       agent (its name), request (Axle Agent Approvals request ID), approved_by (user ID).
+		 * @param array $request     The Axle Agent Approvals request row.
 		 * @param int   $approver_id Who approved it.
 		 */
 		$agent = (array) apply_filters( 'activity_log_with_undo_agent_context', $agent, $request, (int) $approver_id );
@@ -106,11 +123,12 @@ final class Context implements Service {
 	 * The approved request finished running.
 	 */
 	public function agent_request_done(): void {
-		$this->agent = null;
+		$this->agent         = null;
+		$this->agent_request = 0;
 	}
 
 	/**
-	 * The AI agent and approver behind the change being logged, when Agent Governance runs an approved request.
+	 * The AI agent and approver behind the change being logged, when Axle Agent Approvals runs an approved request.
 	 *
 	 * @return array{agent: string, request: int, approved_by: int}|null
 	 */

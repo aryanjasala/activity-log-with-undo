@@ -174,8 +174,40 @@ final class LoggerTest extends LogTestCase {
 		$context->agent_request_approved( array( 'id' => 5, 'agent' => '' ), 7 );
 		$this->assertSame( array( 'agent' => 'Bot', 'request' => 0, 'approved_by' => 7 ), $context->agent() );
 
-		$context->agent_request_approved( array( 'id' => 5 ), 7 );
+		$context->agent_request_approved( array( 'id' => 6 ), 7 );
 		$this->assertNull( $context->agent() );
+	}
+
+	public function test_it_listens_to_axle_agent_approvals_and_to_its_old_agent_governance_names(): void {
+		$context = new Context( new Settings() );
+		$context->register();
+
+		foreach ( array( 'axle_agent_approvals', 'agent_governance' ) as $prefix ) {
+			$this->assertNotFalse( has_action( $prefix . '_request_approved', array( $context, 'agent_request_approved' ) ), $prefix );
+			$this->assertNotFalse( has_action( $prefix . '_request_executed', array( $context, 'agent_request_done' ) ), $prefix );
+		}
+	}
+
+	public function test_an_approval_heard_under_both_names_is_handled_once(): void {
+		$context = new Context( new Settings() );
+		Filters\expectApplied( 'activity_log_with_undo_agent_context' )->twice()->andReturnFirstArg();
+		$request = array(
+			'id'    => 12,
+			'agent' => 'Claude',
+		);
+
+		// Axle Agent Approvals and a site still running Agent Governance 1.0.0 both fire for one approval.
+		$context->agent_request_approved( $request, 1 );
+		$context->agent_request_approved( $request, 1 );
+		$this->assertSame( array( 'agent' => 'Claude', 'request' => 12, 'approved_by' => 1 ), $context->agent() );
+
+		$context->agent_request_done();
+		$context->agent_request_done();
+		$this->assertNull( $context->agent() );
+
+		// The next approval is heard again.
+		$context->agent_request_approved( array( 'id' => 13, 'agent' => 'Claude' ), 1 );
+		$this->assertSame( 13, $context->agent()['request'] );
 	}
 
 	public function test_an_agent_without_a_name_is_known_by_its_identity(): void {
