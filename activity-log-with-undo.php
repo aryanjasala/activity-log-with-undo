@@ -3,7 +3,7 @@
  * Plugin Name:       Activity Log with Undo
  * Plugin URI:        https://wordpress.org/plugins/activity-log-with-undo/
  * Description:       Logs changes to settings, plugins, themes, users, posts, terms, menus and the Site Editor with enough of the old state to reverse them, and gives every reversible change an Undo button.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\ActivityLogWithUndo;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.0.0';
+const VERSION     = '1.0.1';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\ActivityLogWithUndo\Foo\Bar lives in src/Foo/Bar.php.
