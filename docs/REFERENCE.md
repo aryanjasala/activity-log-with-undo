@@ -1,6 +1,6 @@
 # Reference
 
-## What is logged, and what Undo does
+## Logged changes and their Undo
 
 | Recorder | Events | Undo |
 | --- | --- | --- |

@@ -43,7 +43,7 @@ final class AlertPrivacy implements Service {
 	}
 
 	/**
-	 * Adds the exporter.
+	 * Adds the alert rules to Tools > Export Personal Data.
 	 *
 	 * @param mixed $exporters Exporters.
 	 * @return array
@@ -59,7 +59,7 @@ final class AlertPrivacy implements Service {
 	}
 
 	/**
-	 * Adds the eraser.
+	 * Adds the alert rules to Tools > Erase Personal Data.
 	 *
 	 * @param mixed $erasers Erasers.
 	 * @return array
