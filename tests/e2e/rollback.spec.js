@@ -179,30 +179,30 @@ test.describe( 'Roll back to a moment', () => {
 	} );
 
 	test( 'WP-CLI: --by only undoes that user\'s changes, and the global --user alone is refused', () => {
-		wp( 'user', 'create', 'alu_editor', 'alu_editor@example.com', '--role=editor', `--user_pass=${ PASSWORD }` );
+		wp( 'user', 'create', 'alu_rollback_by', 'alu_rollback_by@example.com', '--role=editor', `--user_pass=${ PASSWORD }` );
 		try {
 			wp( 'option', 'update', 'blogname', 'First' );
 			const anchor = entries()[ 0 ];
-			wp( 'option', 'update', 'blogdescription', 'By the editor', '--user=alu_editor' );
+			wp( 'option', 'update', 'blogdescription', 'By the editor', '--user=alu_rollback_by' );
 			wp( 'option', 'update', 'posts_per_page', '7', '--user=admin' );
 
 			// WP-CLI keeps --user for itself, so the command never sees it. It used to undo everyone's changes.
 			let refused = '';
 			try {
-				wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--user=alu_editor', '--yes' );
+				wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--user=alu_rollback_by', '--yes' );
 			} catch ( error ) {
 				refused = String( error.stderr );
 			}
-			expect( refused ).toContain( 'use --by=alu_editor' );
+			expect( refused ).toContain( 'use --by=alu_rollback_by' );
 			expect( option( 'blogname' ) ).toBe( 'First' );
 			expect( option( 'blogdescription' ) ).toBe( 'By the editor' );
 			expect( option( 'posts_per_page' ) ).toBe( '7' );
 
-			const listed = JSON.parse( wp( 'activity-log-with-undo', 'list', '--by=alu_editor', '--format=json', '--fields=id,user,event' ) );
+			const listed = JSON.parse( wp( 'activity-log-with-undo', 'list', '--by=alu_rollback_by', '--format=json', '--fields=id,user,event' ) );
 			expect( listed ).toHaveLength( 1 );
-			expect( listed[ 0 ] ).toMatchObject( { user: 'alu_editor', event: 'option_updated' } );
+			expect( listed[ 0 ] ).toMatchObject( { user: 'alu_rollback_by', event: 'option_updated' } );
 
-			const ran = wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--by=alu_editor', '--yes' );
+			const ran = wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--by=alu_rollback_by', '--yes' );
 			expect( ran ).toContain( 'Rolled back 1 change.' );
 			expect( option( 'blogdescription' ) ).toBe( 'Just another site' );
 			// The other people's changes since then stay.
@@ -213,7 +213,7 @@ test.describe( 'Roll back to a moment', () => {
 			const everyone = wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--user=admin', '--everyone', '--dry-run' );
 			expect( everyone ).toContain( '2 to undo' );
 		} finally {
-			wp( 'user', 'delete', 'alu_editor', '--yes', '--reassign=1' );
+			wp( 'user', 'delete', 'alu_rollback_by', '--yes', '--reassign=1' );
 		}
 	} );
 
