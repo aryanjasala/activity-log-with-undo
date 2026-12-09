@@ -103,17 +103,20 @@ final class Command {
 	}
 
 	/**
-	 * The user ID from --user, or '' for everyone.
+	 * The user ID from --by, or '' for everyone.
+	 *
+	 * The flag is not called --user: WP-CLI keeps --user for itself, signs that
+	 * user in, and never passes it on to the command.
 	 *
 	 * @param array $assoc_args Named arguments.
 	 * @return int|string
 	 */
 	private function user_filter( array $assoc_args ) {
-		if ( ! isset( $assoc_args['user'] ) ) {
+		if ( ! isset( $assoc_args['by'] ) ) {
 			return '';
 		}
 
-		$value = (string) $assoc_args['user'];
+		$value = (string) $assoc_args['by'];
 		$found = is_numeric( $value ) ? get_userdata( (int) $value ) : get_user_by( 'login', $value );
 		if ( ! $found && ! is_numeric( $value ) ) {
 			$found = get_user_by( 'email', $value );
@@ -133,7 +136,7 @@ final class Command {
 	 * [--event=<event>]
 	 * : Only this event, e.g. option_updated, plugin_deactivated, post_trashed.
 	 *
-	 * [--user=<user>]
+	 * [--by=<user>]
 	 * : Only changes by this user: ID, login or email.
 	 *
 	 * [--via=<via>]
@@ -176,6 +179,7 @@ final class Command {
 	 *
 	 *     wp activity-log-with-undo list --since="1 day ago" --undoable
 	 *     wp activity-log-with-undo list --event=option_updated --format=json
+	 *     wp activity-log-with-undo list --by=editor --since="1 week ago"
 	 *
 	 * @subcommand list
 	 *
@@ -412,8 +416,11 @@ final class Command {
 	 * --to=<time|id>
 	 * : The moment to go back to: a time in the site time zone ("2026-11-13 14:00", "2 hours ago", "yesterday 09:00"), or a log entry number to go back to just before that change.
 	 *
-	 * [--user=<user>]
+	 * [--by=<user>]
 	 * : Only undo changes by this user: ID, login or email.
+	 *
+	 * [--everyone]
+	 * : Undo everyone's changes. Only needed with WP-CLI's global --user, which says who runs the roll back, not whose changes it undoes.
 	 *
 	 * [--area=<area>]
 	 * : Only undo changes of one area: options, plugins, themes, users, posts, terms, menus, site_editor or siblings.
@@ -436,7 +443,8 @@ final class Command {
 	 * ## EXAMPLES
 	 *
 	 *     wp activity-log-with-undo rollback --to="2026-11-13 14:00" --dry-run
-	 *     wp activity-log-with-undo rollback --to=1234 --user=editor --yes
+	 *     wp activity-log-with-undo rollback --to=1234 --by=editor --yes
+	 *     wp activity-log-with-undo rollback --to="2 hours ago" --user=admin --everyone
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Named arguments.
@@ -444,6 +452,10 @@ final class Command {
 	public function rollback( array $args, array $assoc_args ): void {
 		if ( ! $this->rollback ) {
 			\WP_CLI::error( 'Roll backs are not available.' );
+		}
+		$refusal = self::rollback_refusal( $assoc_args, self::global_user() );
+		if ( '' !== $refusal ) {
+			\WP_CLI::error( $refusal );
 		}
 
 		$plan = $this->rollback->plan(
@@ -497,6 +509,46 @@ final class Command {
 			\WP_CLI::warning( sprintf( '#%d was left as it is: %s', $item['id'], $item['reason'] ) );
 		}
 		\WP_CLI::success( Rollback::message( $state ) . ( $state['summary'] ? sprintf( ' Logged as #%d: undo it to redo everything.', $state['summary'] ) : '' ) );
+	}
+
+	/**
+	 * Why a roll back must not start with these flags, or '' when it may.
+	 *
+	 * WP-CLI keeps --user for itself: it runs the command as that user and does
+	 * not pass the value on. Someone who types `rollback --user=editor` to undo
+	 * the editor's changes would undo everyone's, so when --user is on the
+	 * command line, a roll back needs --by for one person or --everyone for all.
+	 *
+	 * @param array  $assoc_args Named arguments.
+	 * @param string $runs_as    WP-CLI's global --user from the command line, or ''.
+	 * @return string
+	 */
+	private static function rollback_refusal( array $assoc_args, string $runs_as ): string {
+		$everyone = (bool) \WP_CLI\Utils\get_flag_value( $assoc_args, 'everyone', false );
+		if ( $everyone && isset( $assoc_args['by'] ) ) {
+			return 'Use --by or --everyone, not both.';
+		}
+		if ( '' === $runs_as || $everyone || isset( $assoc_args['by'] ) ) {
+			return '';
+		}
+
+		return sprintf(
+			"--user=%1\$s only says who runs the roll back. It does not choose whose changes are undone, so this would undo everyone's. To undo only the changes by %1\$s, use --by=%1\$s. To undo everyone's changes as %1\$s, add --everyone.",
+			$runs_as
+		);
+	}
+
+	/**
+	 * The user WP-CLI's global --user names on the command line, or ''.
+	 *
+	 * A user set in wp-cli.yml does not count: nobody typed it expecting a filter.
+	 *
+	 * @return string
+	 */
+	private static function global_user(): string {
+		$runtime = (array) \WP_CLI::get_runner()->runtime_config;
+
+		return isset( $runtime['user'] ) && is_scalar( $runtime['user'] ) ? (string) $runtime['user'] : '';
 	}
 
 	/**

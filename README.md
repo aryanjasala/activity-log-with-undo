@@ -72,6 +72,8 @@ wp activity-log-with-undo undo 42 --force
 # Put the site back to 2 pm, after a look at the preview:
 wp activity-log-with-undo rollback --to="2026-11-13 14:00" --dry-run
 wp activity-log-with-undo rollback --to="2026-11-13 14:00"
+# Or only what one person changed since then:
+wp activity-log-with-undo rollback --to="2026-11-13 14:00" --by=editor --dry-run
 # Hear about the changes that matter:
 wp activity-log-with-undo alerts add "Plugin removed" --starter=plugin-removed --enable
 wp activity-log-with-undo alerts test <id>
