@@ -45,7 +45,7 @@ final class ThemesRecorder extends BaseRecorder {
 	}
 
 	/**
-	 * Events.
+	 * Events it logs, event => label.
 	 *
 	 * @return array<string, string>
 	 */

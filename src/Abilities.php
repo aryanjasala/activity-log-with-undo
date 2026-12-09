@@ -100,7 +100,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Activity Log with Undo category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -117,7 +117,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the 9 abilities, from list-activity to send-test-alert.
 	 */
 	public function register_abilities(): void {
 		$can = static function (): bool {

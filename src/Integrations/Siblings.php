@@ -48,7 +48,7 @@ final class Siblings {
 	}
 
 	/**
-	 * Leftovers' trash.
+	 * The Axle Leftovers trash, or null when that plugin is not active.
 	 *
 	 * @return object|null
 	 */

@@ -40,7 +40,7 @@ final class SiteEditorRecorder extends BaseRecorder {
 	}
 
 	/**
-	 * Events.
+	 * Events it logs, event => label.
 	 *
 	 * @return array<string, string>
 	 */

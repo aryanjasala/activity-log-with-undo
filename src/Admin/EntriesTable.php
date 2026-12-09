@@ -272,7 +272,7 @@ final class EntriesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Columns.
+	 * The columns of the activity list.
 	 *
 	 * @return array<string, string>
 	 */
@@ -286,7 +286,7 @@ final class EntriesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk actions.
+	 * Undo, for the checked entries.
 	 *
 	 * @return array<string, string>
 	 */
@@ -429,7 +429,7 @@ final class EntriesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * When.
+	 * The When column: how long ago, with the exact time in its title.
 	 *
 	 * @param Entry $item Entry.
 	 * @return string
