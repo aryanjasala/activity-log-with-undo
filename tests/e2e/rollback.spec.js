@@ -178,6 +178,45 @@ test.describe( 'Roll back to a moment', () => {
 		expect( none ).toContain( '0 to undo' );
 	} );
 
+	test( 'WP-CLI: --by only undoes that user\'s changes, and the global --user alone is refused', () => {
+		wp( 'user', 'create', 'alu_rollback_by', 'alu_rollback_by@example.com', '--role=editor', `--user_pass=${ PASSWORD }` );
+		try {
+			wp( 'option', 'update', 'blogname', 'First' );
+			const anchor = entries()[ 0 ];
+			wp( 'option', 'update', 'blogdescription', 'By the editor', '--user=alu_rollback_by' );
+			wp( 'option', 'update', 'posts_per_page', '7', '--user=admin' );
+
+			// WP-CLI keeps --user for itself, so the command never sees it. It used to undo everyone's changes.
+			let refused = '';
+			try {
+				wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--user=alu_rollback_by', '--yes' );
+			} catch ( error ) {
+				refused = String( error.stderr );
+			}
+			expect( refused ).toContain( 'use --by=alu_rollback_by' );
+			expect( option( 'blogname' ) ).toBe( 'First' );
+			expect( option( 'blogdescription' ) ).toBe( 'By the editor' );
+			expect( option( 'posts_per_page' ) ).toBe( '7' );
+
+			const listed = JSON.parse( wp( 'activity-log-with-undo', 'list', '--by=alu_rollback_by', '--format=json', '--fields=id,user,event' ) );
+			expect( listed ).toHaveLength( 1 );
+			expect( listed[ 0 ] ).toMatchObject( { user: 'alu_rollback_by', event: 'option_updated' } );
+
+			const ran = wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--by=alu_rollback_by', '--yes' );
+			expect( ran ).toContain( 'Rolled back 1 change.' );
+			expect( option( 'blogdescription' ) ).toBe( 'Just another site' );
+			// The other people's changes since then stay.
+			expect( option( 'blogname' ) ).toBe( 'First' );
+			expect( option( 'posts_per_page' ) ).toBe( '7' );
+
+			// --everyone says the run as a user is meant for every change.
+			const everyone = wp( 'activity-log-with-undo', 'rollback', `--to=${ anchor.id }`, '--user=admin', '--everyone', '--dry-run' );
+			expect( everyone ).toContain( '2 to undo' );
+		} finally {
+			wp( 'user', 'delete', 'alu_rollback_by', '--yes', '--reassign=1' );
+		}
+	} );
+
 	test( 'abilities: preview is read-only, run is destructive and finishes the roll back', async ( { rest } ) => {
 		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
 		wp( 'option', 'update', 'blogname', 'First' );

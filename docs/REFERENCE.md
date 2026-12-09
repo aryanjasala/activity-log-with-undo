@@ -242,11 +242,11 @@ Version 1.0.0 of that plugin, called Agent Governance, fires the same actions as
 ## WP-CLI
 
 ```sh
-wp activity-log-with-undo list [--event=<event>] [--user=<id|login|email>] [--via=<via>] [--object-type=<type>] [--object=<id|name>] [--since=<date>] [--until=<date>] [--search=<text>] [--undoable] [--per-page=<n>] [--page=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
+wp activity-log-with-undo list [--event=<event>] [--by=<id|login|email>] [--via=<via>] [--object-type=<type>] [--object=<id|name>] [--since=<date>] [--until=<date>] [--search=<text>] [--undoable] [--per-page=<n>] [--page=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
 wp activity-log-with-undo show <id> [--format=table|json|yaml]
 wp activity-log-with-undo post-activity <post_id> [--limit=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
 wp activity-log-with-undo undo <id>... [--force] [--yes]
-wp activity-log-with-undo rollback --to=<time|id> [--user=<id|login|email>] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
+wp activity-log-with-undo rollback --to=<time|id> [--by=<id|login|email>] [--everyone] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo purge [--older-than=<days>]
 wp activity-log-with-undo cleanup [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo settings [--retention-days=<n>] [--ip=full|masked|off] [--payload-kb=<n>] [--admin-bar=on|off] [--enable=<recorders>] [--disable=<recorders>] [--format=table|json|yaml]
@@ -259,7 +259,9 @@ wp activity-log-with-undo alerts test <id>
 wp activity-log-with-undo alerts digest
 ```
 
-Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
+Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--by` narrows `list` and `rollback` to the changes of one user. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
+
+`--by` used to be called `--user`, and that never worked: WP-CLI keeps `--user` for itself. It runs the command as that user and does not pass the value on, so `list --user=editor` listed every user's changes and `rollback --user=editor` undid every user's changes. A `rollback` with `--user` on the command line stops with an error unless you also pass `--by` (only that user's changes) or `--everyone` (everyone's changes, undone as that user).
 
 ## PHP API
 

@@ -75,6 +75,7 @@ Turn on "Undo last change" in the admin bar to undo your own most recent change 
 `wp activity-log-with-undo undo 42`
 `wp activity-log-with-undo undo 42 --force`
 `wp activity-log-with-undo rollback --to="2026-11-13 14:00" --dry-run`
+`wp activity-log-with-undo rollback --to="2026-11-13 14:00" --by=editor --dry-run`
 `wp activity-log-with-undo purge --older-than=30`
 `wp activity-log-with-undo cleanup --dry-run`
 `wp activity-log-with-undo settings --retention-days=30 --ip=off`
