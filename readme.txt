@@ -4,7 +4,7 @@ Tags: activity log, undo, audit log, revert, history
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -151,6 +151,9 @@ Category & Tag Trash keeps deleted terms with their posts and menu links. When i
 9. Activity on this post, in the editor sidebar.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens and prefix the UI asset handles
 
 = 1.0.1 =
 * Fix: filter WP-CLI list and rollback by user with --by
