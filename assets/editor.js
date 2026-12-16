@@ -2,6 +2,9 @@
  * "Activity on this post": the changes revisions do not keep, with Undo.
  *
  * No build step: plain wp.element calls.
+ *
+ * @param {Object} wp     The WordPress script globals.
+ * @param {Object} config The panel's settings from PHP.
  */
 ( function ( wp, config ) {
 	'use strict';
@@ -72,7 +75,7 @@
 					{
 						variant: 'link',
 						className: 'alu-panel__undo',
-						onClick: function () {
+						onClick() {
 							props.onAsk( entry, false );
 						},
 					},
@@ -132,7 +135,7 @@
 
 		function onAsk( entry, force ) {
 			setConflict( '' );
-			setAsk( { entry: entry, force: force } );
+			setAsk( { entry, force } );
 		}
 
 		function confirm( force ) {
@@ -141,7 +144,7 @@
 			apiFetch( {
 				path: '/' + config.namespace + '/posts/' + info.postId + '/activity/' + current.entry.id + '/undo',
 				method: 'POST',
-				data: { force: force },
+				data: { force },
 			} )
 				.then( function () {
 					return refreshEditor( info.postType, info.postId );
@@ -200,7 +203,7 @@
 				'ul',
 				{ className: 'alu-panel__list', style: { margin: 0, padding: 0, listStyle: 'none' } },
 				entries.map( function ( entry ) {
-					return h( Entry, { key: entry.id, entry: entry, busy: busy, onAsk: onAsk } );
+					return h( Entry, { key: entry.id, entry, busy, onAsk } );
 				} )
 			);
 		}
@@ -217,10 +220,10 @@
 					h(
 						'div',
 						{ style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-						h( Button, { variant: 'primary', isBusy: busy, disabled: busy, onClick: function () {
+						h( Button, { variant: 'primary', isBusy: busy, disabled: busy, onClick() {
 							confirm( !! conflict );
 						} }, conflict ? __( 'Undo anyway', 'activity-log-with-undo' ) : __( 'Undo this change', 'activity-log-with-undo' ) ),
-						h( Button, { variant: 'secondary', disabled: busy, onClick: function () {
+						h( Button, { variant: 'secondary', disabled: busy, onClick() {
 							setAsk( null );
 							setConflict( '' );
 						} }, __( 'Keep things as they are', 'activity-log-with-undo' ) )
@@ -241,7 +244,7 @@
 	}
 
 	registerPlugin( 'activity-log-with-undo', {
-		render: function () {
+		render() {
 			return h( Panel, { name: 'activity-log-with-undo-post', title: __( 'Activity on this post', 'activity-log-with-undo' ), className: 'alu-panel-wrap', initialOpen: false }, h( Activity ) );
 		},
 	} );

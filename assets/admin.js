@@ -38,7 +38,7 @@
 		let also = [];
 		try {
 			also = JSON.parse( link.getAttribute( 'data-alu-also' ) || '[]' );
-		} catch ( error ) {
+		} catch {
 			also = [];
 		}
 
@@ -105,8 +105,8 @@
 	/**
 	 * Asks in place, before anything changes.
 	 *
-	 * @param {Element}  anchor  The link or button that started it.
-	 * @param {Object}   options message, note, verb, danger, onConfirm.
+	 * @param {Element} anchor  The link or button that started it.
+	 * @param {Object}  options message, note, verb, danger, onConfirm.
 	 */
 	function ask( anchor, options ) {
 		document.querySelectorAll( '.alu-ask' ).forEach( function ( open ) {
@@ -273,7 +273,7 @@
 			note: link.getAttribute( 'data-alu-note' ) || '',
 			verb: link.getAttribute( 'data-alu-verb' ) || link.textContent,
 			danger: context.force || context.deletesUser,
-			onConfirm: function () {
+			onConfirm() {
 				runUndo( link, context );
 			},
 		} );
@@ -309,7 +309,7 @@
 			note: '',
 			verb: text.bulkVerb || 'Undo the selected changes',
 			danger: false,
-			onConfirm: function () {
+			onConfirm() {
 				form.setAttribute( 'data-alu-confirmed', '1' );
 				form.submit();
 			},
@@ -320,10 +320,10 @@
 	function collapsible() {
 		document.querySelectorAll( '[data-alu-collapsible]' ).forEach( function ( panel ) {
 			const trigger = document.querySelector( '[data-alu-reveal="' + panel.id + '"]' );
-			const cancel = panel.querySelector( '[data-alu-cancel]' );
 			if ( ! trigger ) {
 				return;
 			}
+			const cancel = panel.querySelector( '[data-alu-cancel]' );
 			panel.hidden = true;
 			trigger.hidden = false;
 			if ( cancel ) {
