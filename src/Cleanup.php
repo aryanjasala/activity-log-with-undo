@@ -378,7 +378,7 @@ final class Cleanup implements Service {
 	 * The notice that offers the clean-up, or says it is running.
 	 */
 	public function notice(): void {
-		if ( ! current_user_can( LogPage::capability() ) ) {
+		if ( ! Notices::on_own_screen() || ! current_user_can( LogPage::capability() ) ) {
 			return;
 		}
 
