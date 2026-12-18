@@ -809,6 +809,7 @@ final class LogPage implements Service {
 				'ip'             => isset( $_POST['ip'] ) ? sanitize_key( wp_unslash( $_POST['ip'] ) ) : 'masked',
 				'payload_kb'     => isset( $_POST['payload_kb'] ) ? absint( $_POST['payload_kb'] ) : 256,
 				'admin_bar'      => ! empty( $_POST['admin_bar'] ),
+				'names_only'     => ! empty( $_POST['names_only'] ),
 			)
 		);
 
@@ -1469,6 +1470,13 @@ final class LogPage implements Service {
 					<td>
 						<input type="number" min="1" max="16384" class="small-text" id="alu-payload" name="payload_kb" value="<?php echo esc_attr( (string) $settings['payload_kb'] ); ?>"> <?php esc_html_e( 'KB', 'activity-log-with-undo' ); ?>
 						<p class="description"><?php esc_html_e( 'Bigger before or after values are not stored. The change is still logged, but cannot be undone.', 'activity-log-with-undo' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Alerts and agents', 'activity-log-with-undo' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="names_only" value="1" <?php checked( $settings['names_only'] ); ?>> <?php esc_html_e( 'Say what changed, without the old and new values', 'activity-log-with-undo' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Applies to alert messages and to what AI agents read through abilities. Open the log screen to see the values.', 'activity-log-with-undo' ); ?></p>
 					</td>
 				</tr>
 				<tr>
