@@ -39,6 +39,8 @@ final class Settings {
 			'ip'             => 'masked',
 			'payload_kb'     => 256,
 			'admin_bar'      => false,
+			// Set a restore point before an import, an update or a bulk action.
+			'restore_points' => true,
 			// Working hours, for alert rules that only fire outside them. Days are ISO (1 is Monday).
 			'work_days'      => array( 1, 2, 3, 4, 5 ),
 			'work_start'     => '09:00',
@@ -50,7 +52,7 @@ final class Settings {
 		/**
 		 * Filters the default settings, used until someone saves the settings screen.
 		 *
-		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
+		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, restore_points, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
 		 */
 		$filtered = (array) apply_filters( 'activity_log_with_undo_default_settings', $defaults );
 
@@ -89,6 +91,7 @@ final class Settings {
 			'ip'             => in_array( $ip, self::IP_MODES, true ) ? $ip : 'masked',
 			'payload_kb'     => max( 1, min( 16384, (int) ( $settings['payload_kb'] ?? 256 ) ) ),
 			'admin_bar'      => ! empty( $settings['admin_bar'] ),
+			'restore_points' => ! array_key_exists( 'restore_points', $settings ) || ! empty( $settings['restore_points'] ),
 			'work_days'      => $days,
 			'work_start'     => $start,
 			'work_end'       => $end,
