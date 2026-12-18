@@ -152,4 +152,44 @@ final class UsersRecorderTest extends LogTestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $recorder->can_undo( $this->entry( array( 'event' => 'user_deleted', 'undoable' => 0 ) ) ) );
 	}
+
+	private function new_user_entry(): \AryanX\Axle\ActivityLogWithUndo\Entry {
+		return $this->entry(
+			array(
+				'event'       => 'user_created',
+				'object_type' => 'user',
+				'object_id'   => '5',
+			)
+		);
+	}
+
+	public function test_a_new_user_who_did_nothing_can_be_undone(): void {
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'is_super_admin' )->justReturn( false );
+		Functions\when( 'get_comments' )->justReturn( 0 );
+
+		$this->assertTrue( ( new UsersRecorder( $this->logger() ) )->can_undo( $this->new_user_entry() ) );
+	}
+
+	public function test_a_new_user_with_posts_is_not_deleted_by_undo(): void {
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'is_super_admin' )->justReturn( false );
+		Functions\when( 'get_comments' )->justReturn( 0 );
+		Functions\when( 'number_format_i18n' )->returnArg();
+		\WP_Query::$queue = array( array( 'posts' => array( 11 ), 'found_posts' => 200 ) );
+
+		$result = ( new UsersRecorder( $this->logger() ) )->can_undo( $this->new_user_entry() );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertStringContainsString( '200', $result->get_error_message() );
+	}
+
+	public function test_a_new_user_with_comments_is_not_deleted_by_undo(): void {
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'is_super_admin' )->justReturn( false );
+		Functions\when( 'get_comments' )->justReturn( 3 );
+		Functions\when( 'number_format_i18n' )->returnArg();
+
+		$this->assertInstanceOf( \WP_Error::class, ( new UsersRecorder( $this->logger() ) )->can_undo( $this->new_user_entry() ) );
+	}
 }
