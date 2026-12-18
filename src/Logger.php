@@ -203,10 +203,14 @@ final class Logger {
 	 * @param int   $id    Entry ID.
 	 * @param mixed $after New after state.
 	 * @param int   $limit A lower size limit in bytes for this entry, or 0 for the usual one.
+	 * @param bool  $keep_undoable False when the new state holds a secret, so the entry can no longer be undone.
 	 */
-	public function update_after( int $id, $after, int $limit = 0 ): void {
+	public function update_after( int $id, $after, int $limit = 0, bool $keep_undoable = true ): void {
 		$encoded = Payload::encode( $after );
 		$fields  = array( 'after_state' => $encoded );
+		if ( ! $keep_undoable ) {
+			$fields['undoable'] = 0;
+		}
 		if ( null !== $encoded && strlen( $encoded ) > $this->limit( $limit ) ) {
 			$fields = array(
 				'after_state' => Payload::over_limit( strlen( $encoded ) ),
