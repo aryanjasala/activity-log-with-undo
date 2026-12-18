@@ -278,11 +278,81 @@ final class UsersRecorder extends BaseRecorder {
 			if ( get_current_user_id() === $user_id || is_super_admin( $user_id ) ) {
 				return self::refuse( __( 'You cannot delete your own account or a network administrator this way.', 'activity-log-with-undo' ) );
 			}
+			$active = self::activity_of( $user_id );
+			if ( $active ) {
+				return self::refuse( $active );
+			}
 		} elseif ( ! get_userdata( $user_id ) ) {
 			return self::refuse( __( 'The user no longer exists.', 'activity-log-with-undo' ) );
 		}
 
 		return parent::can_undo( $entry );
+	}
+
+	/**
+	 * What the account has done since it was created, as a reason not to delete it, or '' when it did nothing.
+	 *
+	 * Undoing "user created" deletes the account and gives its content to the person
+	 * who undoes it. An account that wrote posts or comments, or signed in, is not
+	 * a mistake to take back, so the undo is refused. Delete it from Users, where you
+	 * choose who gets the content.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string
+	 */
+	private static function activity_of( int $user_id ): string {
+		$posts = new \WP_Query(
+			array(
+				'author'                 => $user_id,
+				'post_type'              => 'any',
+				'post_status'            => array( 'publish', 'future', 'draft', 'pending', 'private', 'trash' ),
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'no_found_rows'          => false,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			)
+		);
+		$count = array(
+			'posts'     => (int) $posts->found_posts,
+			'comments'  => (int) get_comments(
+				array(
+					'user_id' => $user_id,
+					'status'  => 'all',
+					'count'   => true,
+				)
+			),
+			'signed_in' => (bool) get_user_meta( $user_id, 'session_tokens', true ),
+		);
+
+		/**
+		 * Filters what an account has done since it was created, before "user created" is undone.
+		 *
+		 * Any positive number or true stops the undo. Add keys from a plugin that knows more, such as a last login time.
+		 *
+		 * @param array $activity posts (number), comments (number), signed_in (bool).
+		 * @param int   $user_id  User ID.
+		 */
+		$count = (array) apply_filters( 'activity_log_with_undo_new_user_activity', $count, $user_id );
+
+		$parts = array();
+		if ( ! empty( $count['posts'] ) ) {
+			/* translators: %s: number of posts. */
+			$parts[] = sprintf( _n( '%s post or page', '%s posts and pages', (int) $count['posts'], 'activity-log-with-undo' ), number_format_i18n( (int) $count['posts'] ) );
+		}
+		if ( ! empty( $count['comments'] ) ) {
+			/* translators: %s: number of comments. */
+			$parts[] = sprintf( _n( '%s comment', '%s comments', (int) $count['comments'], 'activity-log-with-undo' ), number_format_i18n( (int) $count['comments'] ) );
+		}
+		if ( ! empty( $count['signed_in'] ) ) {
+			$parts[] = __( 'a sign-in', 'activity-log-with-undo' );
+		}
+		if ( ! $parts ) {
+			return '';
+		}
+
+		/* translators: %s: what the account did, e.g. "3 posts and pages, a sign-in". */
+		return sprintf( __( 'This account has been used since it was added (%s). Undoing would delete it and hand its content to you. Delete it from Users to choose who gets the content.', 'activity-log-with-undo' ), implode( ', ', $parts ) );
 	}
 
 	/**
