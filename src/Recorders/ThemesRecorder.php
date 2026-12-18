@@ -162,6 +162,10 @@ final class ThemesRecorder extends BaseRecorder {
 		if ( '' === $old || ! wp_get_theme( $old )->exists() ) {
 			return self::refuse( __( 'The previous theme is no longer installed.', 'activity-log-with-undo' ) );
 		}
+		$broken = self::broken( $old );
+		if ( $broken ) {
+			return self::refuse( $broken );
+		}
 
 		return parent::can_undo( $entry );
 	}
@@ -184,15 +188,43 @@ final class ThemesRecorder extends BaseRecorder {
 	 * Switches back to the old theme.
 	 *
 	 * @param Entry $entry Entry.
-	 * @return true
+	 * @return true|\WP_Error
 	 */
 	public function undo( Entry $entry ) {
 		if ( 'theme_updated' === $entry->event ) {
 			return $this->undo_update( $entry );
 		}
-		switch_theme( (string) ( (array) $entry->before() )['stylesheet'] );
+		$stylesheet = (string) ( (array) $entry->before() )['stylesheet'];
+		$broken     = self::broken( $stylesheet );
+		if ( $broken ) {
+			return self::refuse( $broken );
+		}
+		switch_theme( $stylesheet );
 
 		return true;
+	}
+
+	/**
+	 * Why a theme cannot be switched on, or '' when it can: WordPress reports errors for a theme that is broken or needs a newer PHP or WordPress.
+	 *
+	 * @param string $stylesheet Theme folder.
+	 * @return string
+	 */
+	private static function broken( string $stylesheet ): string {
+		$theme  = wp_get_theme( $stylesheet );
+		$errors = $theme->errors();
+		if ( is_wp_error( $errors ) ) {
+			/* translators: %s: the error WordPress gave. */
+			return sprintf( __( 'The previous theme cannot be switched on: %s', 'activity-log-with-undo' ), $errors->get_error_message() );
+		}
+		if ( function_exists( 'validate_theme_requirements' ) ) {
+			$requirements = validate_theme_requirements( $stylesheet );
+			if ( is_wp_error( $requirements ) ) {
+				return $requirements->get_error_message();
+			}
+		}
+
+		return '';
 	}
 
 	/**
