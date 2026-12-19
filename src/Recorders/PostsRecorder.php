@@ -8,7 +8,9 @@
 namespace AryanX\Axle\ActivityLogWithUndo\Recorders;
 
 use AryanX\Axle\ActivityLogWithUndo\Entry;
+use AryanX\Axle\ActivityLogWithUndo\Logger;
 use AryanX\Axle\ActivityLogWithUndo\Payload;
+use AryanX\Axle\ActivityLogWithUndo\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -41,7 +43,7 @@ final class PostsRecorder extends BaseRecorder {
 	/**
 	 * Events the editor panel lists: changes that revisions do not keep.
 	 */
-	public const PANEL_EVENTS = array( 'post_status_changed', 'post_trashed', 'post_untrashed', 'post_attributes_changed', 'post_featured_image_changed', 'post_template_changed', 'post_terms_changed', 'post_sticky_changed' );
+	public const PANEL_EVENTS = array( 'post_status_changed', 'post_trashed', 'post_untrashed', 'post_attributes_changed', 'post_featured_image_changed', 'post_template_changed', 'post_terms_changed', 'post_sticky_changed', 'post_meta_changed' );
 
 	/**
 	 * Meta keys logged, with their event.
@@ -57,6 +59,31 @@ final class PostsRecorder extends BaseRecorder {
 	 * @var array<string, string>
 	 */
 	private array $meta_before = array();
+
+	/**
+	 * Custom field values before a change, keyed by post ID and meta key.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $field_before = array();
+
+	/**
+	 * Saved settings, for the custom field keys a person added.
+	 *
+	 * @var Settings|null
+	 */
+	private ?Settings $settings;
+
+	/**
+	 * Sets up the recorder.
+	 *
+	 * @param Logger        $logger   Writes entries.
+	 * @param Settings|null $settings Saved settings.
+	 */
+	public function __construct( Logger $logger, ?Settings $settings = null ) {
+		parent::__construct( $logger );
+		$this->settings = $settings;
+	}
 
 	/**
 	 * Whether a new post is being inserted: its first terms (the default category, tax_input) belong to its creation.
@@ -114,6 +141,7 @@ final class PostsRecorder extends BaseRecorder {
 			'post_template_changed'       => __( 'Template changed', 'activity-log-with-undo' ),
 			'post_terms_changed'          => __( 'Categories, tags or other terms changed', 'activity-log-with-undo' ),
 			'post_sticky_changed'         => __( 'Stick to the top changed', 'activity-log-with-undo' ),
+			'post_meta_changed'           => __( 'Custom field changed', 'activity-log-with-undo' ),
 			'post_deleted'                => __( 'Deleted permanently', 'activity-log-with-undo' ),
 		);
 	}
@@ -390,7 +418,20 @@ final class PostsRecorder extends BaseRecorder {
 	public function before_meta( $meta_id, $post_id, $meta_key ): void {
 		if ( isset( self::META[ $meta_key ] ) ) {
 			$this->meta_before[ $post_id . '|' . $meta_key ] = (string) get_post_meta( (int) $post_id, (string) $meta_key, true );
+		} elseif ( $this->field_logged_key( (int) $post_id, (string) $meta_key ) ) {
+			$this->field_before[ $post_id . '|' . $meta_key ] = get_post_meta( (int) $post_id, (string) $meta_key, true );
 		}
+	}
+
+	/**
+	 * Whether a custom field is on the list of the ones that are logged.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @return bool
+	 */
+	private function field_logged_key( int $post_id, string $key ): bool {
+		return MetaKeys::allowed( $key, $post_id, $this->settings ? (array) $this->settings->get( 'meta_keys' ) : array() );
 	}
 
 	/**
@@ -413,6 +454,7 @@ final class PostsRecorder extends BaseRecorder {
 	 * @param mixed  $value    Value.
 	 */
 	public function meta_added( $meta_id, $post_id, $meta_key, $value ): void {
+		$this->field_changed( (int) $post_id, (string) $meta_key, '', $value );
 		$this->meta_logged( (int) $post_id, (string) $meta_key, '', (string) maybe_serialize( $value ) );
 	}
 
@@ -425,6 +467,7 @@ final class PostsRecorder extends BaseRecorder {
 	 * @param mixed  $value    Value.
 	 */
 	public function meta_changed( $meta_id, $post_id, $meta_key, $value ): void {
+		$this->field_changed( (int) $post_id, (string) $meta_key, $this->field_before[ $post_id . '|' . $meta_key ] ?? '', $value );
 		$this->meta_logged( (int) $post_id, (string) $meta_key, $this->meta_before[ $post_id . '|' . $meta_key ] ?? '', (string) maybe_serialize( $value ) );
 	}
 
@@ -436,7 +479,37 @@ final class PostsRecorder extends BaseRecorder {
 	 * @param string   $meta_key Meta key.
 	 */
 	public function meta_deleted( $meta_ids, $post_id, $meta_key ): void {
+		$this->field_changed( (int) $post_id, (string) $meta_key, $this->field_before[ $post_id . '|' . $meta_key ] ?? '', '' );
 		$this->meta_logged( (int) $post_id, (string) $meta_key, $this->meta_before[ $post_id . '|' . $meta_key ] ?? '', '' );
+	}
+
+	/**
+	 * Logs a change to a custom field on the list: SEO title, ACF field, or a key a person added.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @param mixed  $old     Old value, '' when there was none.
+	 * @param mixed  $value   New value, '' when it was deleted.
+	 */
+	private function field_changed( int $post_id, string $key, $old, $value ): void {
+		if ( isset( self::META[ $key ] ) || ! $this->field_logged_key( $post_id, $key ) ) {
+			return;
+		}
+		unset( $this->field_before[ $post_id . '|' . $key ] );
+
+		$post = get_post( $post_id );
+		if ( ! $this->watching( $post ) || 'auto-draft' === $post->post_status ) {
+			return;
+		}
+
+		$old_text = (string) maybe_serialize( $old );
+		$new_text = (string) maybe_serialize( $value );
+		$limit    = MetaKeys::value_limit();
+		if ( $old_text === $new_text || strlen( $old_text ) > $limit || strlen( $new_text ) > $limit ) {
+			return;
+		}
+
+		$this->record( 'post_meta_changed', $post->post_type, $post_id, $post->post_title, array( $key => $old ), array( $key => $value ), true );
 	}
 
 	/**
@@ -504,6 +577,15 @@ final class PostsRecorder extends BaseRecorder {
 		}
 		if ( 'post_sticky_changed' === $entry->event ) {
 			return array( 'sticky' => is_sticky( $post->ID ) );
+		}
+		if ( 'post_meta_changed' === $entry->event ) {
+			$state = array();
+			foreach ( array_keys( (array) $entry->after() ) as $key ) {
+				$value         = get_post_meta( $post->ID, (string) $key, true );
+				$state[ $key ] = $value;
+			}
+
+			return $state;
 		}
 		if ( 'post_terms_changed' === $entry->event ) {
 			$taxonomy = (string) ( ( (array) $entry->after() )['taxonomy'] ?? '' );
@@ -595,6 +677,19 @@ final class PostsRecorder extends BaseRecorder {
 					)
 				);
 				return self::result( wp_set_object_terms( $post_id, $ids, $taxonomy, false ), __( 'WordPress did not save the terms.', 'activity-log-with-undo' ) );
+
+			case 'post_meta_changed':
+				foreach ( $before as $key => $value ) {
+					if ( ! $this->field_logged_key( $post_id, (string) $key ) ) {
+						return self::refuse( __( 'That custom field is not on the list of fields this plugin puts back any more.', 'activity-log-with-undo' ) );
+					}
+					if ( '' === $value || null === $value ) {
+						delete_post_meta( $post_id, (string) $key );
+					} else {
+						update_post_meta( $post_id, (string) $key, wp_slash( $value ) );
+					}
+				}
+				return true;
 
 			case 'post_featured_image_changed':
 			case 'post_template_changed':
@@ -708,6 +803,9 @@ final class PostsRecorder extends BaseRecorder {
 				}
 				/* translators: 1: content type, e.g. "Post", 2: title. */
 				return sprintf( __( 'Unstuck the %1$s "%2$s" from the top of the blog', 'activity-log-with-undo' ), $kind, $title );
+			case 'post_meta_changed':
+				/* translators: 1: custom field key, 2: content type, e.g. "Page", 3: title. */
+				return sprintf( __( 'Changed the custom field "%1$s" of the %2$s "%3$s"', 'activity-log-with-undo' ), (string) array_key_first( (array) $entry->after() ), $kind, $title );
 			case 'post_terms_changed':
 				return $this->describe_terms( $entry, $kind, $title );
 			default:
