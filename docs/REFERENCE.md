@@ -286,7 +286,8 @@ A custom recorder implements `Recorder` (`id`, `label`, `events`, `register`, `c
 | `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns |
 | `activity_log_with_undo_cleanup` | State of the upgrade clean-up: status, the options found, entries found and deleted |
 | `activity_log_with_undo_cleanup` (job) | WP-Cron job that keeps deleting those entries in batches until done |
-| `_transient_activity_log_with_undo_*` | The per-option rate-limit counters, the cached table size, and one-time notices |
+| `_transient_activity_log_with_undo_*` | The per-option rate-limit counters and the cached table size |
+| `activity_log_with_undo_notice` (user meta) | The result of an undo, kept for the next screen, one row per message |
 | `activity_log_with_undo_purge` | Daily WP-Cron job that deletes old entries |
 | `activity_log_with_undo_rollback_job`, `activity_log_with_undo_rollback_lock` | The roll back in progress (not autoloaded) and its step lock. Both go when it ends; a job nobody touches for an hour is closed by the daily job |
 | `activity_log_with_undo_steps_dismissed` (user meta) | Set when someone hides the "Get started" card |

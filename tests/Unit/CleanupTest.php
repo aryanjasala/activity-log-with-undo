@@ -39,6 +39,30 @@ final class CleanupTest extends LogTestCase {
 		);
 		Functions\when( 'wp_nonce_field' )->justReturn( '' );
 		Functions\when( 'wp_next_scheduled' )->justReturn( false );
+		$this->screen = 'tools_page_activity-log-with-undo';
+		Functions\when( 'get_current_screen' )->alias(
+			function () {
+				return (object) array( 'id' => $this->screen );
+			}
+		);
+	}
+
+	/**
+	 * ID of the admin screen being shown.
+	 *
+	 * @var string
+	 */
+	private $screen = '';
+
+	public function test_the_notice_shows_only_on_the_plugins_own_screen(): void {
+		$this->options[ Cleanup::OPTION ] = array( 'status' => 'offered', 'options' => array( 'a' ), 'entries' => 3, 'deleted' => 0 );
+		$this->store->shouldReceive( 'size' )->andReturn( 0 );
+		$this->screen = 'dashboard';
+
+		ob_start();
+		$this->cleanup()->notice();
+
+		$this->assertSame( '', ob_get_clean() );
 	}
 
 	private function cleanup(): Cleanup {
