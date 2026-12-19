@@ -27,6 +27,11 @@ final class Cleanup implements Service {
 	public const ACTION = 'activity_log_with_undo_cleanup';
 
 	/**
+	 * Option that tracks the one-time scrub of secrets stored by earlier versions.
+	 */
+	public const SCRUB_OPTION = 'activity_log_with_undo_scrub';
+
+	/**
 	 * Entries.
 	 *
 	 * @var Store
@@ -58,6 +63,132 @@ final class Cleanup implements Service {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'handle' ) );
 		add_action( self::HOOK, array( $this, 'run' ) );
+		add_action( 'admin_init', array( $this, 'maybe_scrub' ) );
+	}
+
+	/**
+	 * Marks the log for a scrub of secrets, after an upgrade from a version that stored them.
+	 */
+	public static function flag_scrub(): void {
+		update_option(
+			self::SCRUB_OPTION,
+			array(
+				'done'  => false,
+				'last'  => 0,
+				'count' => 0,
+			),
+			false
+		);
+	}
+
+	/**
+	 * Records that a new install has nothing to scrub.
+	 */
+	public static function no_scrub(): void {
+		add_option( self::SCRUB_OPTION, array( 'done' => true ), '', false );
+	}
+
+	/**
+	 * Whether the scrub of secrets is still waiting.
+	 *
+	 * @return bool
+	 */
+	public static function scrub_pending(): bool {
+		$state = get_option( self::SCRUB_OPTION, array( 'done' => true ) );
+
+		return is_array( $state ) && empty( $state['done'] );
+	}
+
+	/**
+	 * Runs a slice of the scrub in an admin request, until it is done.
+	 */
+	public function maybe_scrub(): void {
+		if ( self::scrub_pending() && current_user_can( LogPage::capability() ) ) {
+			$this->scrub( 1 );
+		}
+	}
+
+	/**
+	 * Replaces secret values that earlier versions stored in the log with a hash, in batches.
+	 *
+	 * Entries that held a secret can no longer be undone, as their values are gone.
+	 *
+	 * @param int $batches Most batches to run.
+	 * @return array{changed: int, done: bool}
+	 */
+	public function scrub( int $batches ): array {
+		$state = get_option( self::SCRUB_OPTION, array() );
+		$state = is_array( $state ) ? $state : array();
+		$last  = max( 0, (int) ( $state['last'] ?? 0 ) );
+		$count = max( 0, (int) ( $state['count'] ?? 0 ) );
+		$done  = false;
+
+		/**
+		 * Filters how many entries one batch of the scrub reads.
+		 *
+		 * @param int $size Default 200.
+		 */
+		$size    = max( 1, min( 2000, (int) apply_filters( 'activity_log_with_undo_scrub_batch_size', 200 ) ) );
+		$changed = 0;
+		$batches = max( 1, $batches );
+		for ( $i = 0; ! $done && $i < $batches; $i++ ) {
+			$entries = $this->store->option_entries_after( $last, $size );
+			foreach ( $entries as $entry ) {
+				$last     = max( $last, $entry->id );
+				$changed += $this->scrub_entry( $entry ) ? 1 : 0;
+			}
+			$done = count( $entries ) < $size;
+		}
+		$count += $changed;
+
+		update_option(
+			self::SCRUB_OPTION,
+			array(
+				'done'  => $done,
+				'last'  => $last,
+				'count' => $count,
+			),
+			false
+		);
+
+		if ( $done ) {
+			/**
+			 * Fires when the scrub of secrets from old entries is finished.
+			 *
+			 * @param int $count Entries that held a secret and were scrubbed.
+			 */
+			do_action( 'activity_log_with_undo_scrubbed', $count );
+		}
+
+		return array(
+			'changed' => $changed,
+			'done'    => $done,
+		);
+	}
+
+	/**
+	 * Scrubs one entry.
+	 *
+	 * @param Entry $entry Entry.
+	 * @return bool Whether it held a secret.
+	 */
+	private function scrub_entry( Entry $entry ): bool {
+		list( $before, $hid_before ) = Secrets::redact( $entry->object_id, $entry->before() );
+		list( $after, $hid_after )   = Secrets::redact( $entry->object_id, $entry->after() );
+		if ( ! $hid_before && ! $hid_after ) {
+			return false;
+		}
+
+		$this->store->update(
+			$entry->id,
+			array(
+				'before_state' => Payload::encode( $before ),
+				'after_state'  => Payload::encode( $after ),
+				'undoable'     => 0,
+			)
+		);
+
+		return true;
 	}
 
 	/**
