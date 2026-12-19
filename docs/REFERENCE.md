@@ -1,6 +1,6 @@
 # Reference
 
-## What is logged, and what Undo does
+## Logged changes and their Undo
 
 | Recorder | Events | Undo |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_confirm_message` | filter | `( string $message, Entry $entry, string[] $also, bool $force )`. The question asked before an undo on the log screen. `$also` describes the other changes it undoes |
 | `activity_log_with_undo_object_type_label` | filter | `( string $label, string $type )`. The name of a kind of object on the entry screen ("Page", "Setting") |
 | `activity_log_with_undo_field_labels` | filter | `( array $labels )`. Names for stored fields in the before and after table (`post_title` => "Title"). Fields without one show their key |
-| `activity_log_with_undo_agent_context` | filter | `( array $agent, array $request, int $approver_id )`. What an entry records about an AI agent whose request Agent Governance approved: `agent` (name), `request` (ID), `approved_by` (user ID). Return `[]` to record nothing |
+| `activity_log_with_undo_agent_context` | filter | `( array $agent, array $request, int $approver_id )`. What an entry records about an AI agent whose request Axle Agent Approvals approved: `agent` (name), `request` (ID), `approved_by` (user ID). Return `[]` to record nothing |
 | `activity_log_with_undo_cleanup_options` | filter | `( array $found )`. Options whose old entries the upgrade clean-up offers to delete, name => entries. Remove one to keep its entries |
 | `activity_log_with_undo_cleanup_batch_size` | filter | `( int $size )`. Entries the clean-up deletes per query. Default 500 |
 | `activity_log_with_undo_cleanup_message` | filter | `( string $message, array $state )`. The notice that offers the clean-up |
@@ -235,16 +235,18 @@ On WordPress 6.9 and later, Activity Log with Undo registers [abilities](https:/
 
 Changes made while an ability runs are logged with the source `ability`.
 
-With [Agent Governance](https://github.com/aryanjasala/agent-governance) active, a held agent call that someone approves runs right after the approval. Every change it makes records the agent's name, the request number and who approved it, from the `agent_governance_request_approved` and `agent_governance_request_executed` actions. The log shows "Claude, request #12, approved by maria" under the user, the entry screen has an AI agent row, and WP-CLI and the abilities return it as `agent`.
+With [Axle Agent Approvals](https://github.com/aryanjasala/axle-agent-approvals) active, a held agent call that someone approves runs right after the approval. Every change it makes records the agent's name, the request number and who approved it, from the `axle_agent_approvals_request_approved` and `axle_agent_approvals_request_executed` actions. The log shows "Claude, request #12, approved by maria" under the user, the entry screen has an AI agent row, and WP-CLI and the abilities return it as `agent`.
+
+Version 1.0.0 of that plugin, called Agent Governance, fires the same actions as `agent_governance_request_approved` and `agent_governance_request_executed`. Both names are heard, and an approval heard under both is recorded once.
 
 ## WP-CLI
 
 ```sh
-wp activity-log-with-undo list [--event=<event>] [--user=<id|login|email>] [--via=<via>] [--object-type=<type>] [--object=<id|name>] [--since=<date>] [--until=<date>] [--search=<text>] [--undoable] [--per-page=<n>] [--page=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
+wp activity-log-with-undo list [--event=<event>] [--by=<id|login|email>] [--via=<via>] [--object-type=<type>] [--object=<id|name>] [--since=<date>] [--until=<date>] [--search=<text>] [--undoable] [--per-page=<n>] [--page=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
 wp activity-log-with-undo show <id> [--format=table|json|yaml]
 wp activity-log-with-undo post-activity <post_id> [--limit=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
 wp activity-log-with-undo undo <id>... [--force] [--yes]
-wp activity-log-with-undo rollback --to=<time|id> [--user=<id|login|email>] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
+wp activity-log-with-undo rollback --to=<time|id> [--by=<id|login|email>] [--everyone] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo purge [--older-than=<days>]
 wp activity-log-with-undo cleanup [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo settings [--retention-days=<n>] [--ip=full|masked|off] [--payload-kb=<n>] [--admin-bar=on|off] [--enable=<recorders>] [--disable=<recorders>] [--format=table|json|yaml]
@@ -257,7 +259,9 @@ wp activity-log-with-undo alerts test <id>
 wp activity-log-with-undo alerts digest
 ```
 
-Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
+Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--by` narrows `list` and `rollback` to the changes of one user. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
+
+`--by` used to be called `--user`, and that never worked: WP-CLI keeps `--user` for itself. It runs the command as that user and does not pass the value on, so `list --user=editor` listed every user's changes and `rollback --user=editor` undid every user's changes. A `rollback` with `--user` on the command line stops with an error unless you also pass `--by` (only that user's changes) or `--everyone` (everyone's changes, undone as that user).
 
 ## PHP API
 

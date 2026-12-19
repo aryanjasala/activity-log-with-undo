@@ -2,9 +2,9 @@
 Contributors: aryanjasala
 Tags: activity log, undo, audit log, revert, history
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -75,6 +75,7 @@ Turn on "Undo last change" in the admin bar to undo your own most recent change 
 `wp activity-log-with-undo undo 42`
 `wp activity-log-with-undo undo 42 --force`
 `wp activity-log-with-undo rollback --to="2026-11-13 14:00" --dry-run`
+`wp activity-log-with-undo rollback --to="2026-11-13 14:00" --by=editor --dry-run`
 `wp activity-log-with-undo purge --older-than=30`
 `wp activity-log-with-undo cleanup --dry-run`
 `wp activity-log-with-undo settings --retention-days=30 --ip=off`
@@ -85,7 +86,7 @@ Turn on "Undo last change" in the admin bar to undo your own most recent change 
 
 On WordPress 6.9 and later, nine abilities let an agent list the activity, list one post's activity, read one change with its before and after state and undo it. It can also preview a roll back (read-only) and run it, list the alert rules, turn one on or off and send a test alert. None of them returns a webhook URL. Undo refuses when things changed since, unless the agent passes `force`.
 
-With Agent Governance active, a change an agent made after someone approved its request says which agent it was, the request number, and who approved it.
+With Axle Agent Approvals active, a change an agent made after someone approved its request says which agent it was, the request number, and who approved it.
 
 = External services =
 
@@ -150,6 +151,12 @@ Category & Tag Trash keeps deleted terms with their posts and menu links. When i
 9. Activity on this post, in the editor sidebar.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens and prefix the UI asset handles
+
+= 1.0.1 =
+* Fix: filter WP-CLI list and rollback by user with --by
 
 = 1.0.0 =
 * First release.

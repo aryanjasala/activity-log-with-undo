@@ -64,7 +64,7 @@ final class MenusRecorder extends BaseRecorder {
 	}
 
 	/**
-	 * Events.
+	 * Events it logs, event => label.
 	 *
 	 * @return array<string, string>
 	 */

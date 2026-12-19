@@ -139,7 +139,7 @@ final class Entry {
 	public string $agent = '';
 
 	/**
-	 * Agent Governance request ID of that agent call, or 0.
+	 * Axle Agent Approvals request ID of that agent call, or 0.
 	 *
 	 * @var int
 	 */

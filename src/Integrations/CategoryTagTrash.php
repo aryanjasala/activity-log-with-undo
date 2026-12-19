@@ -77,14 +77,15 @@ final class CategoryTagTrash {
 	}
 
 	/**
-	 * A merge starts.
+	 * Marks that a Category & Tag Trash merge is running, so its term changes
+	 * are not logged one by one.
 	 */
 	public function merge_started(): void {
 		$this->merging = true;
 	}
 
 	/**
-	 * A merge ended.
+	 * Marks that the merge has finished.
 	 */
 	public function merge_finished(): void {
 		$this->merging = false;

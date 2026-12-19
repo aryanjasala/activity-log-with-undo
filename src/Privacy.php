@@ -56,7 +56,7 @@ final class Privacy implements Service {
 	}
 
 	/**
-	 * Adds the exporter.
+	 * Adds the activity log to Tools > Export Personal Data.
 	 *
 	 * @param array $exporters Exporters.
 	 * @return array
@@ -72,7 +72,7 @@ final class Privacy implements Service {
 	}
 
 	/**
-	 * Adds the eraser.
+	 * Adds the activity log to Tools > Erase Personal Data.
 	 *
 	 * @param array $erasers Erasers.
 	 * @return array

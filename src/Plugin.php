@@ -80,7 +80,7 @@ final class Plugin {
 	private Logger $logger;
 
 	/**
-	 * Recorders.
+	 * The registry of every recorder.
 	 *
 	 * @var Registry
 	 */
@@ -230,7 +230,7 @@ final class Plugin {
 	}
 
 	/**
-	 * Recorders.
+	 * The registry of every recorder.
 	 *
 	 * @return Registry
 	 */

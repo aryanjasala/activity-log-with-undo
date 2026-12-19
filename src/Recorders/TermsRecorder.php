@@ -83,7 +83,7 @@ final class TermsRecorder extends BaseRecorder {
 	}
 
 	/**
-	 * Events.
+	 * Events it logs, event => label.
 	 *
 	 * @return array<string, string>
 	 */
