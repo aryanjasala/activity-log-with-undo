@@ -719,6 +719,10 @@ test.describe( 'Activity Log with Undo', () => {
 		expect( list.body ).toHaveLength( 2 );
 		const older = list.body[ 1 ];
 
+		// An agent reads names only by default; the values come back when the site turns that off.
+		const named = await run( 'get-entry', 'GET', { id: older.id } );
+		expect( named.body ).toMatchObject( { before: null, after: null, can_undo: true, changed_since: true } );
+		wpEval( "update_option( 'activity_log_with_undo_settings', array( 'names_only' => false ) );" );
 		const detail = await run( 'get-entry', 'GET', { id: older.id } );
 		expect( detail.body ).toMatchObject( { before: 'E2E', after: 'Agent one', can_undo: true, changed_since: true } );
 
@@ -731,5 +735,6 @@ test.describe( 'Activity Log with Undo', () => {
 		expect( forced.body ).toMatchObject( { undone: [ older.id ], forced: true } );
 		expect( option( 'blogname' ) ).toBe( 'E2E' );
 		expect( entries().find( ( entry ) => entry.undo_of === older.id ).via ).toBe( 'ability' );
+		wpEval( "delete_option( 'activity_log_with_undo_settings' );" );
 	} );
 } );

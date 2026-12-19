@@ -59,7 +59,7 @@ Hear about the changes that matter, with a link to the entry in the message. Ope
 
 Send email, a webhook, or both. The webhook gets JSON, or the Slack format that many chat tools accept. Send right away or as one digest a day. A bulk change is one message, and a rule that just sent waits a few minutes before it sends the next one. Every rule has a Send a test button.
 
-Each message says who changed what, with the old and new value. Undo happens on the site after you sign in: there is no undo link in an email or a webhook. The webhook URL is a secret. It is never shown again after you save it, and the abilities and WP-CLI never return it. Each person only reads about what they may edit. Anything else shows as a change they are not allowed to see.
+Each message says who changed what. The old and new value are left out unless you turn off "Say what changed, without the old and new values" in the settings. Undo happens on the site after you sign in: there is no undo link in an email or a webhook. The webhook URL is a secret. It is never shown again after you save it, and the abilities and WP-CLI never return it. Each person only reads about what they may edit. Anything else shows as a change they are not allowed to see.
 
 = Find a change =
 
