@@ -90,6 +90,13 @@ final class LogPage implements Service {
 	private ?AlertsScreen $alerts;
 
 	/**
+	 * The By person tab.
+	 *
+	 * @var PeopleScreen|null
+	 */
+	private ?PeopleScreen $people;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Store             $store     Entries.
@@ -99,8 +106,9 @@ final class LogPage implements Service {
 	 * @param Retention         $retention Deletes old entries.
 	 * @param Rollback          $rollback  Rolls the site back to a moment.
 	 * @param AlertsScreen|null $alerts The Alerts tab.
+	 * @param PeopleScreen|null $people The By person tab.
 	 */
-	public function __construct( Store $store, Registry $registry, Undoer $undoer, Settings $settings, Retention $retention, Rollback $rollback, ?AlertsScreen $alerts = null ) {
+	public function __construct( Store $store, Registry $registry, Undoer $undoer, Settings $settings, Retention $retention, Rollback $rollback, ?AlertsScreen $alerts = null, ?PeopleScreen $people = null ) {
 		$this->store     = $store;
 		$this->registry  = $registry;
 		$this->undoer    = $undoer;
@@ -108,6 +116,7 @@ final class LogPage implements Service {
 		$this->retention = $retention;
 		$this->rollback  = $rollback;
 		$this->alerts    = $alerts;
+		$this->people    = $people;
 	}
 
 	/**
@@ -467,6 +476,8 @@ final class LogPage implements Service {
 				'title'   => __( 'Run and redo a roll back', 'activity-log-with-undo' ),
 				'content' => '<p>' . esc_html__( 'A roll back undoes the changes in small groups, newest first, and shows its progress. It is logged as one entry. Use Redo on that entry to put everything back.', 'activity-log-with-undo' ) . '</p>',
 			);
+		} elseif ( 'people' === $tab ) {
+			$tabs = array_merge( $tabs, PeopleScreen::help_tabs() );
 		} elseif ( 'alerts' === $tab ) {
 			$tabs = array_merge( $tabs, AlertsScreen::help() );
 		} elseif ( 'settings' === $tab ) {
@@ -651,7 +662,7 @@ final class LogPage implements Service {
 	 * Reads what to roll back to from a request.
 	 *
 	 * @param array $source $_GET or $_POST, already checked by the caller.
-	 * @return array{to: string, user: int|string, area: string, choice: string, time: string, entry: int}
+	 * @return array{to: string, until: string, user: int|string, area: string, choice: string, time: string, entry: int}
 	 */
 	private function rollback_request( array $source ): array {
 		$presets = $this->rollback->presets();
@@ -660,6 +671,7 @@ final class LogPage implements Service {
 		$entry   = isset( $source['rb_entry'] ) ? absint( $source['rb_entry'] ) : 0;
 		$user    = isset( $source['rb_user'] ) && '' !== $source['rb_user'] ? absint( $source['rb_user'] ) : '';
 		$area    = isset( $source['rb_area'] ) ? sanitize_key( wp_unslash( $source['rb_area'] ) ) : '';
+		$until   = isset( $source['rb_until'] ) && 'time' === $choice ? sanitize_text_field( wp_unslash( $source['rb_until'] ) ) : '';
 
 		$to = '';
 		if ( isset( $presets[ $choice ] ) ) {
@@ -672,6 +684,7 @@ final class LogPage implements Service {
 
 		return array(
 			'to'     => $to,
+			'until'  => $until,
 			'user'   => $user,
 			'area'   => $area,
 			'choice' => $choice,
@@ -695,6 +708,7 @@ final class LogPage implements Service {
 					'rb_choice' => $request['choice'] ?? '',
 					'rb_time'   => $request['time'] ?? '',
 					'rb_entry'  => $request['entry'] ?? 0,
+					'rb_until'  => $request['until'] ?? '',
 					'rb_user'   => $request['user'] ?? '',
 					'rb_area'   => $request['area'] ?? '',
 					'rb_go'     => 1,
@@ -825,7 +839,7 @@ final class LogPage implements Service {
 		$entry_id = isset( $_GET['entry'] ) && ! is_array( $_GET['entry'] ) ? absint( $_GET['entry'] ) : 0;
 		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'log';
 		// phpcs:enable
-		$tab = in_array( $tab, array( 'rollback', 'alerts', 'settings' ), true ) ? $tab : 'log';
+		$tab = in_array( $tab, array( 'rollback', 'people', 'alerts', 'settings' ), true ) ? $tab : 'log';
 		?>
 		<div class="wrap axle-ui alu-page">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Activity Log', 'activity-log-with-undo' ); ?></h1>
@@ -836,6 +850,9 @@ final class LogPage implements Service {
 			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Activity log sections', 'activity-log-with-undo' ); ?>">
 				<a href="<?php echo esc_url( self::url() ); ?>" class="nav-tab <?php echo 'log' === $tab ? 'nav-tab-active' : ''; ?>"<?php echo 'log' === $tab ? ' aria-current="page"' : ''; ?>><?php esc_html_e( 'Log', 'activity-log-with-undo' ); ?></a>
 				<a href="<?php echo esc_url( self::url( array( 'tab' => 'rollback' ) ) ); ?>" class="nav-tab <?php echo 'rollback' === $tab ? 'nav-tab-active' : ''; ?>"<?php echo 'rollback' === $tab ? ' aria-current="page"' : ''; ?>><?php esc_html_e( 'Roll back', 'activity-log-with-undo' ); ?></a>
+				<?php if ( $this->people ) : ?>
+					<a href="<?php echo esc_url( self::url( array( 'tab' => 'people' ) ) ); ?>" class="nav-tab <?php echo 'people' === $tab ? 'nav-tab-active' : ''; ?>"<?php echo 'people' === $tab ? ' aria-current="page"' : ''; ?>><?php esc_html_e( 'By person', 'activity-log-with-undo' ); ?></a>
+				<?php endif; ?>
 				<a href="<?php echo esc_url( self::url( array( 'tab' => 'alerts' ) ) ); ?>" class="nav-tab <?php echo 'alerts' === $tab ? 'nav-tab-active' : ''; ?>"<?php echo 'alerts' === $tab ? ' aria-current="page"' : ''; ?>><?php esc_html_e( 'Alerts', 'activity-log-with-undo' ); ?></a>
 				<a href="<?php echo esc_url( self::url( array( 'tab' => 'settings' ) ) ); ?>" class="nav-tab <?php echo 'settings' === $tab ? 'nav-tab-active' : ''; ?>"<?php echo 'settings' === $tab ? ' aria-current="page"' : ''; ?>><?php esc_html_e( 'Settings', 'activity-log-with-undo' ); ?></a>
 			</nav>
@@ -850,6 +867,8 @@ final class LogPage implements Service {
 				$this->render_settings();
 			} elseif ( 'rollback' === $tab ) {
 				$this->render_rollback();
+			} elseif ( 'people' === $tab && $this->people ) {
+				$this->people->render();
 			} elseif ( 'alerts' === $tab && $this->alerts ) {
 				$this->alerts->render();
 			} else {
@@ -1007,6 +1026,9 @@ final class LogPage implements Service {
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::SLUG ); ?>">
 				<input type="hidden" name="tab" value="rollback">
 				<input type="hidden" name="rb_go" value="1">
+				<?php if ( '' !== $request['until'] ) : ?>
+					<input type="hidden" name="rb_until" value="<?php echo esc_attr( $request['until'] ); ?>">
+				<?php endif; ?>
 				<fieldset class="alu-choices">
 					<legend class="screen-reader-text"><?php esc_html_e( 'Moment to go back to', 'activity-log-with-undo' ); ?></legend>
 					<?php foreach ( $presets as $key => $preset ) : ?>
@@ -1158,6 +1180,7 @@ final class LogPage implements Service {
 				<input type="hidden" name="rb_choice" value="<?php echo esc_attr( $request['choice'] ); ?>">
 				<input type="hidden" name="rb_time" value="<?php echo esc_attr( $request['time'] ); ?>">
 				<input type="hidden" name="rb_entry" value="<?php echo esc_attr( (string) $request['entry'] ); ?>">
+				<input type="hidden" name="rb_until" value="<?php echo esc_attr( $request['until'] ); ?>">
 				<input type="hidden" name="rb_user" value="<?php echo esc_attr( (string) $request['user'] ); ?>">
 				<input type="hidden" name="rb_area" value="<?php echo esc_attr( $request['area'] ); ?>">
 				<p><label><input type="checkbox" name="stop" value="1"> <?php esc_html_e( 'Stop at the first change that clashes with a later one', 'activity-log-with-undo' ); ?></label></p>
