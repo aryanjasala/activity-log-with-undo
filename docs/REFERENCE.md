@@ -145,7 +145,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_purged` | action | `( int $deleted, string $cutoff )`. Old entries were deleted. `$cutoff` is UTC |
 | `activity_log_with_undo_option_skipped` | action | `( string $option, string $reason )`. A setting change was not logged: `background` (no person started the request) or `rate_limited` |
 | `activity_log_with_undo_cleaned_up` | action | `( int $deleted, string[] $options )`. The upgrade clean-up deleted the last of the entries it found |
-| `activity_log_with_undo_names_only` | filter | `( bool $names_only, string $context )`. Whether alerts (`alerts`) and abilities (`abilities`) name what changed without the old and new values. Default true, or the saved setting |
+| `activity_log_with_undo_names_only` | filter | `( bool $names_only, string $context )`. Whether alerts (`alerts`) and abilities (`abilities`) name what changed without the old and new values. Default true, or the saved setting. The shell (`cli`, used by `wp activity-log-with-undo show`) always shows values unless you filter it |
 | `activity_log_with_undo_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
 | `activity_log_with_undo_alerts_capability` | filter | `( string $capability )`. Who may manage alert rules and send test alerts. Default: the log capability |
 | `activity_log_with_undo_alert_starter_rules` | filter | `( array $starters )`. The starter rules offered on the Alerts tab, rule ID => fields (`name`, `events`, `areas`, `objects`, `condition`, `outside_hours`). They are added turned off |
