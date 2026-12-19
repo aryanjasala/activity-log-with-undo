@@ -504,7 +504,10 @@ test.describe( 'Activity Log with Undo', () => {
 		// The table as version 1 had it.
 		wp( 'option', 'update', 'activity_log_with_undo_db_version', '1' );
 
+		// The notice stays off the other admin screens.
 		await page.goto( '/wp-admin/index.php' );
+		await expect( page.locator( '.alu-cleanup' ) ).toHaveCount( 0 );
+		await page.goto( PAGE );
 		const notice = page.locator( '.alu-cleanup' );
 		await expect( notice ).toContainText( '30 entries of options that are not settings (block_doctor_index)' );
 		expect( option( 'activity_log_with_undo_db_version' ) ).toBe( '2' );
