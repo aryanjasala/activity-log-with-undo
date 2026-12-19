@@ -251,7 +251,7 @@ final class Rollback {
 	/**
 	 * What a roll back would do.
 	 *
-	 * @param array $args to (preset, entry number or time), user (ID, or '' for everyone), area (recorder ID, or '').
+	 * @param array $args to (preset, entry number or time), until (a time, or '' for now), user (ID, or '' for everyone), area (recorder ID, or '').
 	 * @return array|\WP_Error See the keys below.
 	 */
 	public function plan( array $args ) {
@@ -264,6 +264,19 @@ final class Rollback {
 		$area = sanitize_key( (string) ( $args['area'] ?? '' ) );
 		if ( '' !== $area && ! $this->registry->get( $area ) ) {
 			return new \WP_Error( 'activity_log_with_undo_rollback_area', __( 'That area is not one this plugin logs.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+		}
+
+		$until = '';
+		if ( ! empty( $args['until'] ) ) {
+			try {
+				$end = ( new \DateTimeImmutable( str_replace( 'T', ' ', (string) $args['until'] ), wp_timezone() ) )->getTimestamp();
+			} catch ( \Exception $e ) {
+				return new \WP_Error( 'activity_log_with_undo_rollback_time', __( 'That is not a time WordPress can read. Try a date and time such as 2026-11-13 14:00.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+			}
+			if ( $end <= $when['timestamp'] ) {
+				return new \WP_Error( 'activity_log_with_undo_rollback_time', __( 'The end of the window must be after its start.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+			}
+			$until = gmdate( 'Y-m-d H:i:s', $end );
 		}
 
 		/**
@@ -281,6 +294,7 @@ final class Rollback {
 			$batch = $this->store->find(
 				array(
 					'since'    => $when['since'],
+					'until'    => $until,
 					'min_id'   => $when['min_id'],
 					'user'     => $user,
 					'recorder' => $area,
@@ -306,6 +320,7 @@ final class Rollback {
 		$plan['timestamp'] = $when['timestamp'];
 		$plan['label']     = $when['label'];
 		$plan['to']        = (string) $args['to'];
+		$plan['until']     = $until;
 		$plan['user']      = $user;
 		$plan['area']      = $area;
 		$plan['scanned']   = $scanned;

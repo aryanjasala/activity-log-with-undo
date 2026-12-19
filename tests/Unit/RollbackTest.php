@@ -166,6 +166,38 @@ final class RollbackTest extends LogTestCase {
 		$this->assertSame( array( 'lunch' ), array_keys( $this->rollback()->presets() ) );
 	}
 
+	public function test_a_window_ends_at_the_until_time_and_must_be_after_its_start(): void {
+		$seen = array();
+		$this->store->shouldReceive( 'find' )->andReturnUsing(
+			static function ( array $args ) use ( &$seen ) {
+				$seen = $args;
+				return array(
+					'entries' => array(),
+					'total'   => 0,
+				);
+			}
+		);
+		$rollback = $this->rollback();
+
+		$plan = $rollback->plan(
+			array(
+				'to'    => '2026-01-01 12:00',
+				'until' => '2026-01-03T18:30',
+				'user'  => 5,
+			)
+		);
+		$this->assertSame( '2026-01-03 18:30:00', $seen['until'] );
+		$this->assertSame( '2026-01-03 18:30:00', $plan['until'] );
+
+		$bad = $rollback->plan(
+			array(
+				'to'    => '2026-01-01 12:00',
+				'until' => '2026-01-01 11:00',
+			)
+		);
+		$this->assertSame( 'activity_log_with_undo_rollback_time', $bad->get_error_code() );
+	}
+
 	public function test_the_plan_lists_changes_newest_first_and_says_why_some_cannot_be_undone(): void {
 		$this->things = array(
 			'a' => 'z',
