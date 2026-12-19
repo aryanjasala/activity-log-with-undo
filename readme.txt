@@ -45,6 +45,10 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 The preview lists every change since then, newest first, grouped by area. Each one is marked as will be undone, cannot be undone (with the reason), or clashes with a later change that is not in the list. Nothing happens until you press the button. The run undoes the changes in small batches with a progress bar, skips clashes and tells you which, or stops at the first one if you ask. The roll back is logged as one entry, and Redo on it puts everything back.
 
+= Custom fields =
+
+A bulk edit or an import rewrote the SEO titles of 400 pages, and revisions do not keep that. The title, description and keyword fields of Yoast SEO, Rank Math, All in One SEO and SEOPress, and every ACF field, are logged with their old and new value, and Undo puts the old value back. Add your own keys under Settings > Custom fields. Caches, counters and edit locks stay out.
+
 = This post's activity, in the editor =
 
 Open a post and look for "Activity on this post" in the sidebar. It lists the changes revisions do not keep: status, slug, author, template, featured image, categories and tags, sticky and password. Each line says who, when, and has an Undo. You need the right to edit that post to see it, and a change you may not see is hidden. After an Undo the editor reads the post again, so your next Save does not write the old value back.
