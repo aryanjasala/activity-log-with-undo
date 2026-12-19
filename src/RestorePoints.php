@@ -62,7 +62,14 @@ final class RestorePoints implements Service {
 	public function register(): void {
 		add_filter( 'upgrader_pre_install', array( $this, 'before_update' ), 1 );
 		add_action( 'check_admin_referer', array( $this, 'before_bulk_action' ), 1, 2 );
+		// The labels are translated, which must wait for init.
+		add_action( 'init', array( $this, 'hook_triggers' ), 1 );
+	}
 
+	/**
+	 * Hooks the actions that announce an import.
+	 */
+	public function hook_triggers(): void {
 		/**
 		 * Filters the actions that make the plugin set a restore point before the job they announce.
 		 *

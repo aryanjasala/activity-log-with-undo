@@ -158,4 +158,16 @@ final class RestorePointsTest extends LogTestCase {
 		$this->assertInstanceOf( \WP_Error::class, $recorder->can_undo( $named ) );
 		$this->assertTrue( RestorePoints::is_automatic( $auto ) );
 	}
+
+	public function test_labels_are_translated_on_init_and_not_when_the_plugin_loads(): void {
+		Actions\expectAdded( 'init' )->once();
+		Actions\expectAdded( 'import_start' )->never();
+		$points = $this->points();
+		$points->register();
+
+		Actions\expectAdded( 'import_start' )->once();
+		Actions\expectAdded( 'pmxi_before_xml_import' )->once();
+		Actions\expectAdded( 'woocommerce_product_import_before_import' )->once();
+		$points->hook_triggers();
+	}
 }
