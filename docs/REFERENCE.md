@@ -284,7 +284,7 @@ A custom recorder implements `Recorder` (`id`, `label`, `events`, `register`, `c
 | --- | --- |
 | `{prefix}activity_log_with_undo` table | One row per change: time (UTC), change set, event, recorder, object type, ID and name, user ID, source, IP address, the before and after state as JSON, whether it can be undone, `undone_by` and `undo_of`, and for an approved AI agent call `agent`, `agent_request` and `approved_by`. `before` is a reserved word in MySQL, so the states live in `before_state` and `after_state` |
 | `activity_log_with_undo_settings` | Recorders turned off, retention days, IP mode, payload limit, admin bar, working days and hours, wait between alert messages |
-| `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns, version 3 the keys that back the common filters |
+| `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns |
 | `activity_log_with_undo_cleanup` | State of the upgrade clean-up: status, the options found, entries found and deleted |
 | `activity_log_with_undo_cleanup` (job) | WP-Cron job that keeps deleting those entries in batches until done |
 | `_transient_activity_log_with_undo_*` | The per-option rate-limit counters, the cached table size, and one-time notices |
