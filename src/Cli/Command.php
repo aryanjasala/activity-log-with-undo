@@ -414,7 +414,7 @@ final class Command {
 	 * ## OPTIONS
 	 *
 	 * --to=<time|id>
-	 * : The moment to go back to: a time in the site time zone ("2026-11-13 14:00", "2 hours ago", "yesterday 09:00"), or a log entry number to go back to just before that change.
+	 * : The moment to go back to: a time in the site time zone ("2026-11-13 14:00", "2 hours ago", "yesterday 09:00"), or a log entry number to go back to just before that change, or `point:<id>` for a restore point (see `restore-point list`).
 	 *
 	 * [--by=<user>]
 	 * : Only undo changes by this user: ID, login or email.

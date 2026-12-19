@@ -65,6 +65,41 @@ test.describe( 'Roll back to a moment', () => {
 		expect( new Set( [ summary, ...undos ].map( ( entry ) => entry.change_set ) ).size ).toBe( 1 );
 	} );
 
+	test( 'a restore point is a line to come back to, from the screen and the shell', async ( { page } ) => {
+		await page.goto( ROLLBACK );
+		await page.getByLabel( 'Name', { exact: true } ).fill( 'Before the redesign' );
+		await page.getByRole( 'button', { name: 'Set a restore point' } ).click();
+		await expect( page.locator( '.alu-notice' ).first() ).toContainText( 'Restore point set' );
+
+		wp( 'option', 'update', 'blogname', 'Redesigned' );
+		wp( 'option', 'update', 'blogdescription', 'New tagline' );
+
+		await page.goto( ROLLBACK );
+		const row = page.locator( 'table.alu-points tbody tr', { hasText: 'Before the redesign' } );
+		await expect( row ).toContainText( '2 changes you can undo' );
+		await row.getByRole( 'link', { name: /Preview roll back to Before the redesign/ } ).click();
+		await expect( page.locator( '.alu-stats .axle-stat--good .axle-stat__value' ) ).toHaveText( '2' );
+		// The marker itself is not in the plan.
+		await expect( page.locator( 'table.alu-plan tbody tr' ) ).toHaveCount( 2 );
+
+		await page.getByRole( 'button', { name: 'Roll back 2 changes' } ).click();
+		await expect( page.locator( '.alu-notice' ).first() ).toContainText( 'Rolled back 2 changes' );
+		expect( option( 'blogname' ) ).toBe( 'E2E' );
+		expect( option( 'blogdescription' ) ).toBe( 'Just another site' );
+
+		const listed = JSON.parse( wp( 'activity-log-with-undo', 'restore-point', 'list', '--format=json' ) );
+		expect( listed[ 0 ] ).toMatchObject( { name: 'Before the redesign', auto: 'no' } );
+	} );
+
+	test( 'a restore point set from WP-CLI rolls back with --to=point', async () => {
+		const id = wp( 'activity-log-with-undo', 'restore-point', 'create', 'Before the import', '--porcelain' );
+		wp( 'option', 'update', 'blogname', 'Imported' );
+
+		const out = wp( 'activity-log-with-undo', 'rollback', `--to=point:${ id }`, '--everyone', '--yes' );
+		expect( out ).toContain( 'Rolled back' );
+		expect( option( 'blogname' ) ).toBe( 'E2E' );
+	} );
+
 	test( 'the Redo link in the notice puts everything back', async ( { page } ) => {
 		wp( 'option', 'update', 'blogname', 'First' );
 		const anchor = entries()[ 0 ];

@@ -45,6 +45,10 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 The preview lists every change since then, newest first, grouped by area. Each one is marked as will be undone, cannot be undone (with the reason), or clashes with a later change that is not in the list. Nothing happens until you press the button. The run undoes the changes in small batches with a progress bar, skips clashes and tells you which, or stops at the first one if you ask. The roll back is logged as one entry, and Redo on it puts everything back.
 
+= Restore points =
+
+About to run an import, a bulk edit or a batch of updates, or to hand the site to someone? Name the moment first ("before the redesign") on the Roll back tab, or with `wp activity-log-with-undo restore-point create "before the redesign"`, and roll back to it later in one step. The plugin also sets one on its own before an import, a plugin or theme update and a bulk action, at most one an hour. Turn that off under Settings. A roll back to a point previews first and skips clashes like any other.
+
 = This post's activity, in the editor =
 
 Open a post and look for "Activity on this post" in the sidebar. It lists the changes revisions do not keep: status, slug, author, template, featured image, categories and tags, sticky and password. Each line says who, when, and has an Undo. You need the right to edit that post to see it, and a change you may not see is hidden. After an Undo the editor reads the post again, so your next Save does not write the old value back.
