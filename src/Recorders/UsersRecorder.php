@@ -301,20 +301,13 @@ final class UsersRecorder extends BaseRecorder {
 	 * @return string
 	 */
 	private static function activity_of( int $user_id ): string {
-		$posts = new \WP_Query(
-			array(
-				'author'                 => $user_id,
-				'post_type'              => 'any',
-				'post_status'            => array( 'publish', 'future', 'draft', 'pending', 'private', 'trash' ),
-				'posts_per_page'         => 1,
-				'fields'                 => 'ids',
-				'no_found_rows'          => false,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-			)
-		);
+		global $wpdb;
+
+		// A direct count: WP_Query hides drafts and private posts from a request that is not signed in as their author.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- A cheap count of one indexed column, read once before an undo.
+		$posts = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_author = %d AND post_status NOT IN ( 'auto-draft', 'inherit' )", $user_id ) );
 		$count = array(
-			'posts'     => (int) $posts->found_posts,
+			'posts'     => $posts,
 			'comments'  => (int) get_comments(
 				array(
 					'user_id' => $user_id,

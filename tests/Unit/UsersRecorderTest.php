@@ -30,8 +30,16 @@ final class UsersRecorderTest extends LogTestCase {
 		parent::setUp();
 
 		$GLOBALS['wpdb'] = new class() {
+			public $posts = 'wp_posts';
+			public $post_count = 0;
 			public function get_blog_prefix() {
 				return 'wp_';
+			}
+			public function prepare( $query ) {
+				return $query;
+			}
+			public function get_var() {
+				return $this->post_count;
 			}
 		};
 		$roles = new class() {
@@ -176,7 +184,7 @@ final class UsersRecorderTest extends LogTestCase {
 		Functions\when( 'is_super_admin' )->justReturn( false );
 		Functions\when( 'get_comments' )->justReturn( 0 );
 		Functions\when( 'number_format_i18n' )->returnArg();
-		\WP_Query::$queue = array( array( 'posts' => array( 11 ), 'found_posts' => 200 ) );
+		$GLOBALS['wpdb']->post_count = 200;
 
 		$result = ( new UsersRecorder( $this->logger() ) )->can_undo( $this->new_user_entry() );
 
