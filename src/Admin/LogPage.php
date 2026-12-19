@@ -1187,6 +1187,7 @@ final class LogPage implements Service {
 				<input type="hidden" name="rb_choice" value="<?php echo esc_attr( $request['choice'] ); ?>">
 				<input type="hidden" name="rb_time" value="<?php echo esc_attr( $request['time'] ); ?>">
 				<input type="hidden" name="rb_entry" value="<?php echo esc_attr( (string) $request['entry'] ); ?>">
+				<input type="hidden" name="rb_point" value="<?php echo esc_attr( (string) $request['point'] ); ?>">
 				<input type="hidden" name="rb_user" value="<?php echo esc_attr( (string) $request['user'] ); ?>">
 				<input type="hidden" name="rb_area" value="<?php echo esc_attr( $request['area'] ); ?>">
 				<p><label><input type="checkbox" name="stop" value="1"> <?php esc_html_e( 'Stop at the first change that clashes with a later one', 'activity-log-with-undo' ); ?></label></p>
