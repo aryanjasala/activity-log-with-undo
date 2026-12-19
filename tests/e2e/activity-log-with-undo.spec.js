@@ -388,7 +388,7 @@ test.describe( 'Activity Log with Undo', () => {
 		const entry = latest( 'user_created' );
 		expect( entry.object_id ).toBe( String( ids[ 0 ] ) );
 
-		const result = wpEval( `wp_set_current_user( 1 ); $r = AryanX\\Axle\\ActivityLogWithUndo\\Plugin::instance()->undoer()->undo( ${ entry.id } ); echo is_wp_error( $r ) ? 'refused' : 'done';` );
+		const result = wpEval( `wp_set_current_user( 1 ); $r = AryanX\\Axle\\ActivityLogWithUndo\\Plugin::instance()->undoer()->undo( ${ entry.id }, false, array( ${ entry.id } ) ); echo is_wp_error( $r ) ? 'refused' : 'done';` );
 		expect( result ).toBe( 'refused' );
 		expect( wpEval( `echo get_userdata( ${ ids[ 0 ] } ) ? 'exists' : 'gone';` ) ).toBe( 'exists' );
 
