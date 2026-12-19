@@ -145,6 +145,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_purged` | action | `( int $deleted, string $cutoff )`. Old entries were deleted. `$cutoff` is UTC |
 | `activity_log_with_undo_option_skipped` | action | `( string $option, string $reason )`. A setting change was not logged: `background` (no person started the request) or `rate_limited` |
 | `activity_log_with_undo_cleaned_up` | action | `( int $deleted, string[] $options )`. The upgrade clean-up deleted the last of the entries it found |
+| `activity_log_with_undo_undo_lock_seconds` | filter | `( int $seconds )`. How long an undo holds its lock on an entry. Default 60 |
 | `activity_log_with_undo_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
 | `activity_log_with_undo_alerts_capability` | filter | `( string $capability )`. Who may manage alert rules and send test alerts. Default: the log capability |
 | `activity_log_with_undo_alert_starter_rules` | filter | `( array $starters )`. The starter rules offered on the Alerts tab, rule ID => fields (`name`, `events`, `areas`, `objects`, `condition`, `outside_hours`). They are added turned off |
@@ -287,6 +288,7 @@ A custom recorder implements `Recorder` (`id`, `label`, `events`, `register`, `c
 | `activity_log_with_undo_cleanup` | State of the upgrade clean-up: status, the options found, entries found and deleted |
 | `activity_log_with_undo_cleanup` (job) | WP-Cron job that keeps deleting those entries in batches until done |
 | `_transient_activity_log_with_undo_*` | The per-option rate-limit counters, the cached table size, and one-time notices |
+| `activity_log_with_undo_undo_lock_<id>` | A short lock while an entry is being undone. Deleted when the undo ends |
 | `activity_log_with_undo_purge` | Daily WP-Cron job that deletes old entries |
 | `activity_log_with_undo_rollback_job`, `activity_log_with_undo_rollback_lock` | The roll back in progress (not autoloaded) and its step lock. Both go when it ends; a job nobody touches for an hour is closed by the daily job |
 | `activity_log_with_undo_steps_dismissed` (user meta) | Set when someone hides the "Get started" card |

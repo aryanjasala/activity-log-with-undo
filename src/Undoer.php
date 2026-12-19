@@ -260,6 +260,67 @@ final class Undoer {
 	 * @return array{undone: int[], failed: array<int, string>, entries: int[], forced: bool}|\WP_Error
 	 */
 	public function undo( int $entry_id, bool $force = false, ?array $only = null ) {
+		$locked = $this->lock( $entry_id );
+		if ( $locked instanceof \WP_Error ) {
+			return $locked;
+		}
+
+		try {
+			return $this->undo_locked( $entry_id, $force, $only );
+		} finally {
+			delete_option( self::lock_name( $entry_id ) );
+		}
+	}
+
+	/**
+	 * Option that holds the lock of an entry's undo.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return string
+	 */
+	private static function lock_name( int $entry_id ): string {
+		return 'activity_log_with_undo_undo_lock_' . $entry_id;
+	}
+
+	/**
+	 * Takes a short lock on an entry, so two clicks, or a person and an agent in the same second, do not both undo it.
+	 *
+	 * The lock is an option added in one step, so only one request can create it. A lock left behind by a request that died expires.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return true|\WP_Error
+	 */
+	private function lock( int $entry_id ) {
+		/**
+		 * Filters how many seconds an undo holds its lock on an entry.
+		 *
+		 * A lock older than this is taken as left behind and replaced.
+		 *
+		 * @param int $seconds Default 60.
+		 */
+		$seconds = max( 1, (int) apply_filters( 'activity_log_with_undo_undo_lock_seconds', MINUTE_IN_SECONDS ) );
+		$name    = self::lock_name( $entry_id );
+
+		if ( ! add_option( $name, time(), '', false ) ) {
+			$held = (int) get_option( $name, 0 );
+			if ( $held > 0 && $held + $seconds > time() ) {
+				return new \WP_Error( 'activity_log_with_undo_busy', __( 'This change is being undone right now. Reload the log in a moment.', 'activity-log-with-undo' ), array( 'status' => 409 ) );
+			}
+			update_option( $name, time(), false );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Undoes an entry once the lock is held.
+	 *
+	 * @param int        $entry_id Entry ID.
+	 * @param bool       $force    Undo even when things changed since.
+	 * @param int[]|null $only     Undo only these entries of the change set.
+	 * @return array{undone: int[], failed: array<int, string>, entries: int[], forced: bool}|\WP_Error
+	 */
+	private function undo_locked( int $entry_id, bool $force, ?array $only ) {
 		$check = $this->check( $entry_id, $only );
 		if ( $check instanceof \WP_Error ) {
 			return $check;
