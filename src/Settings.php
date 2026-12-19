@@ -119,18 +119,18 @@ final class Settings {
 	 *
 	 * On by default: a mailbox or an agent that may read the log does not also get every setting value.
 	 *
-	 * @param string $context alerts or abilities.
+	 * @param string $context alerts, abilities, or cli. The shell belongs to the person who runs the site, so it shows values.
 	 * @return bool
 	 */
 	public static function names_only( string $context ): bool {
 		$saved = get_option( self::OPTION, array() );
-		$value = ! is_array( $saved ) || ! array_key_exists( 'names_only', $saved ) || ! empty( $saved['names_only'] );
+		$value = 'cli' !== $context && ( ! is_array( $saved ) || ! array_key_exists( 'names_only', $saved ) || ! empty( $saved['names_only'] ) );
 
 		/**
 		 * Filters whether alerts and abilities show only what changed, not the old and new values.
 		 *
 		 * @param bool   $names_only Default true, or the saved setting.
-		 * @param string $context    alerts or abilities.
+		 * @param string $context    alerts, abilities or cli.
 		 */
 		return (bool) apply_filters( 'activity_log_with_undo_names_only', $value, $context );
 	}

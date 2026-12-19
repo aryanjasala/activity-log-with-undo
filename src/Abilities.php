@@ -778,10 +778,11 @@ final class Abilities implements Service {
 	/**
 	 * An entry with everything an agent needs before undoing it.
 	 *
-	 * @param Entry $entry Entry.
+	 * @param Entry  $entry   Entry.
+	 * @param string $context abilities, or cli for the shell of the person who runs the site.
 	 * @return array
 	 */
-	public function details( Entry $entry ): array {
+	public function details( Entry $entry, string $context = 'abilities' ): array {
 		if ( ! Access::can_view( $entry ) ) {
 			return Access::mask( $this->summary( $entry ) ) + array(
 				'before'        => null,
@@ -795,7 +796,7 @@ final class Abilities implements Service {
 		}
 
 		$check = $this->undoer->check( $entry->id );
-		$names = Settings::names_only( 'abilities' );
+		$names = Settings::names_only( $context );
 		$data  = $this->summary( $entry ) + array(
 			'before' => $names ? null : $entry->shown_before(),
 			'after'  => $names ? null : $entry->shown_after(),
