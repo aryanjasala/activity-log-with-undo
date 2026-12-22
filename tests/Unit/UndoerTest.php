@@ -70,6 +70,39 @@ final class UndoerTest extends LogTestCase {
 		return new Undoer( $this->store, $this->logger, new Registry( array( $this->recorder ), new Settings() ) );
 	}
 
+	public function test_a_second_undo_of_the_same_entry_in_the_same_moment_is_refused(): void {
+		$entry = $this->entry(
+			array(
+				'before' => 'old',
+				'after'  => 'new',
+			)
+		);
+		// Another request holds the lock.
+		$this->options[ 'activity_log_with_undo_undo_lock_' . $entry->id ] = time();
+
+		$result = $this->undoer()->undo( $entry->id );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'activity_log_with_undo_busy', $result->get_error_code() );
+		$this->assertSame( 'new', $this->things['a'] );
+		$this->assertCount( 1, $this->rows, 'No second undo entry was written.' );
+	}
+
+	public function test_a_lock_left_behind_by_a_dead_request_does_not_block_undo(): void {
+		$entry = $this->entry(
+			array(
+				'before' => 'old',
+				'after'  => 'new',
+			)
+		);
+		$this->options[ 'activity_log_with_undo_undo_lock_' . $entry->id ] = time() - HOUR_IN_SECONDS;
+
+		$result = $this->undoer()->undo( $entry->id );
+
+		$this->assertSame( array( $entry->id ), $result['undone'] );
+		$this->assertArrayNotHasKey( 'activity_log_with_undo_undo_lock_' . $entry->id, $this->options, 'The lock is released.' );
+	}
+
 	public function test_undo_puts_the_old_value_back_logs_it_and_marks_the_entry(): void {
 		$entry = $this->entry(
 			array(
