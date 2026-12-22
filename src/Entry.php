@@ -204,7 +204,7 @@ final class Entry {
 	}
 
 	/**
-	 * The state before the change, as it may be shown: a post password is never printed, mailed or returned.
+	 * The state before the change, as it may be shown: a post password or a secret option value is never printed, mailed or returned.
 	 *
 	 * @return mixed
 	 */
@@ -228,6 +228,7 @@ final class Entry {
 	 * @return mixed
 	 */
 	private static function redact( $state ) {
+		$state = Secrets::display( $state );
 		if ( is_array( $state ) && isset( $state['post_password'] ) && '' !== (string) $state['post_password'] ) {
 			$state['post_password'] = __( '(a password)', 'activity-log-with-undo' );
 		}

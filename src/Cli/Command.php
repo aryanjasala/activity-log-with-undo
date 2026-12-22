@@ -574,6 +574,29 @@ final class Command {
 	}
 
 	/**
+	 * Replaces secret values in old entries with a hash.
+	 *
+	 * Earlier versions stored the old and new value of every setting, including
+	 * API keys, licence keys and passwords. This goes through the log and
+	 * replaces them. Those entries cannot be undone afterwards. It runs on its
+	 * own in wp-admin after the upgrade; use this to finish it from the shell.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp activity-log-with-undo scrub
+	 */
+	public function scrub(): void {
+		if ( ! $this->cleanup ) {
+			\WP_CLI::error( 'The scrub is not available.' );
+		}
+
+		Cleanup::flag_scrub();
+		$result = $this->cleanup->scrub( PHP_INT_MAX );
+
+		\WP_CLI::success( sprintf( 'Replaced the secrets in %d entries.', $result['changed'] ) );
+	}
+
+	/**
 	 * Deletes old entries of options that are not settings.
 	 *
 	 * Version 1 logged every option, so other plugins' caches, indexes and
