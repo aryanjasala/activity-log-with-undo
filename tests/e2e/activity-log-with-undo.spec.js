@@ -521,7 +521,7 @@ test.describe( 'Activity Log with Undo', () => {
 		await page.goto( '/wp-admin/index.php' );
 		const notice = page.locator( '.alu-cleanup' );
 		await expect( notice ).toContainText( '30 entries of options that are not settings (block_doctor_index)' );
-		expect( option( 'activity_log_with_undo_db_version' ) ).toBe( '2' );
+		expect( option( 'activity_log_with_undo_db_version' ) ).toBe( '3' );
 		expect( JSON.parse( sql( "SHOW COLUMNS FROM wp_activity_log_with_undo LIKE 'approved_by'" ) ) ).toHaveLength( 1 );
 
 		await notice.getByRole( 'button', { name: 'Delete these entries' } ).click();

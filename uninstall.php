@@ -19,6 +19,7 @@ function activity_log_with_undo_uninstall_site(): void {
 	delete_option( 'activity_log_with_undo_settings' );
 	delete_option( 'activity_log_with_undo_db_version' );
 	delete_option( 'activity_log_with_undo_cleanup' );
+	delete_option( 'activity_log_with_undo_scrub' );
 	delete_option( 'activity_log_with_undo_rollback_job' );
 	delete_option( 'activity_log_with_undo_rollback_lock' );
 	delete_option( 'activity_log_with_undo_alert_rules' );
