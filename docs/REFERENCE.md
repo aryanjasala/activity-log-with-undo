@@ -42,6 +42,10 @@ Version 1.0.0 logged every option. The first time an administrator opens wp-admi
 
 In the block editor, a "Activity on this post" panel in the sidebar lists the changes to that post that revisions do not keep, newest first: who, when, and Undo. It reads `GET /wp-json/activity-log-with-undo/v1/posts/<id>/activity` and undoes with `POST .../posts/<id>/activity/<entry>/undo`. Both routes need the right to edit that post (not the log capability), refuse a change that is not about that post, and undo only the change picked, not the rest of the request it was saved in. Changes a person may not see come back masked. After an undo the panel reads the post again and hands it to the editor's data store as the saved version, so the next Save does not write the old value back. Edits you have not saved yet are kept.
 
+## Secrets
+
+An option whose name looks like a secret (`*pass*`, `*secret*`, `*token*`, `*api_key*`, `*license*`, `*salt*`, `*private*`, plus `mailserver_pass`), or a secret key inside an array option, is stored as a hash. The entry says the value changed and shows a short hash so two values can be told apart, but never the value. Such a change cannot be undone, and alerts, abilities, WP-CLI and the log screen all show the same word. Entries stored by earlier versions are scrubbed once in the background after the update, or with `wp activity-log-with-undo scrub`. Add names with `activity_log_with_undo_secret_options`.
+
 ## Rolling back to a time
 
 Tools > Activity Log > **Roll back** puts the site back to an earlier moment. Pick 1 hour ago, this morning, the start of yesterday, a time of your own, or a log entry ("just before this change"), and narrow it to one user or one area if you like.
@@ -98,6 +102,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_panel_undone` | action | `( int $post_id, Entry $entry, array $result )`. A change was undone from the editor panel |
 | `activity_log_with_undo_recorders` | filter | `( Recorder[] $recorders )`. Add your own recorder (anything implementing `AryanX\Axle\ActivityLogWithUndo\Recorders\Recorder`) or remove one. Keyed by recorder ID |
 | `activity_log_with_undo_ignored_options` | filter | `( string[] $patterns )`. Options never logged. `*` matches anything. The plugin's own options stay ignored whatever this returns |
+| `activity_log_with_undo_secret_options` | filter | `( string[] $patterns )`. Option names and array keys whose values are kept out of the log and stored as a hash. Default `*pass*`, `*secret*`, `*token*`, `*api_key*`, `*apikey*`, `*license*`, `*licence*`, `*salt*`, `*private*`, `*credential*`. `*` matches anything, the match ignores case |
 | `activity_log_with_undo_logged_options` | filter | `( string[] $patterns )`. Options always logged, in every request, on top of the settings. Default none. `*` matches anything |
 | `activity_log_with_undo_setting_options` | filter | `( string[] $patterns, bool $network )`. Options that count as settings, logged when a person changes them. Default: the core settings screens, widgets, theme mods, menu settings. Options registered with `register_setting()` count without being listed |
 | `activity_log_with_undo_is_user_request` | filter | `( bool $user, string $via )`. Whether a person started the request. Default: WP-CLI, or a signed-in user in wp-admin, the REST API, admin-ajax or XML-RPC. Settings changed in other requests are not logged |
@@ -145,6 +150,8 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_purged` | action | `( int $deleted, string $cutoff )`. Old entries were deleted. `$cutoff` is UTC |
 | `activity_log_with_undo_option_skipped` | action | `( string $option, string $reason )`. A setting change was not logged: `background` (no person started the request) or `rate_limited` |
 | `activity_log_with_undo_cleaned_up` | action | `( int $deleted, string[] $options )`. The upgrade clean-up deleted the last of the entries it found |
+| `activity_log_with_undo_scrubbed` | action | `( int $count )`. The one-time scrub of secrets from old entries finished. `$count` entries held a secret |
+| `activity_log_with_undo_scrub_batch_size` | filter | `( int $size )`. Entries the scrub reads per batch. Default 200 |
 | `activity_log_with_undo_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
 | `activity_log_with_undo_alerts_capability` | filter | `( string $capability )`. Who may manage alert rules and send test alerts. Default: the log capability |
 | `activity_log_with_undo_alert_starter_rules` | filter | `( array $starters )`. The starter rules offered on the Alerts tab, rule ID => fields (`name`, `events`, `areas`, `objects`, `condition`, `outside_hours`). They are added turned off |
@@ -248,6 +255,7 @@ wp activity-log-with-undo post-activity <post_id> [--limit=<n>] [--fields=<field
 wp activity-log-with-undo undo <id>... [--force] [--yes]
 wp activity-log-with-undo rollback --to=<time|id> [--by=<id|login|email>] [--everyone] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo purge [--older-than=<days>]
+wp activity-log-with-undo scrub
 wp activity-log-with-undo cleanup [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo settings [--retention-days=<n>] [--ip=full|masked|off] [--payload-kb=<n>] [--admin-bar=on|off] [--enable=<recorders>] [--disable=<recorders>] [--format=table|json|yaml]
 wp activity-log-with-undo alerts list [--format=table|csv|json|yaml|count|ids]
@@ -259,7 +267,7 @@ wp activity-log-with-undo alerts test <id>
 wp activity-log-with-undo alerts digest
 ```
 
-Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--by` narrows `list` and `rollback` to the changes of one user. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
+Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--by` narrows `list` and `rollback` to the changes of one user. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `scrub` replaces secret values in old entries with a hash. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
 
 `--by` used to be called `--user`, and that never worked: WP-CLI keeps `--user` for itself. It runs the command as that user and does not pass the value on, so `list --user=editor` listed every user's changes and `rollback --user=editor` undid every user's changes. A `rollback` with `--user` on the command line stops with an error unless you also pass `--by` (only that user's changes) or `--everyone` (everyone's changes, undone as that user).
 
@@ -283,7 +291,8 @@ A custom recorder implements `Recorder` (`id`, `label`, `events`, `register`, `c
 | --- | --- |
 | `{prefix}activity_log_with_undo` table | One row per change: time (UTC), change set, event, recorder, object type, ID and name, user ID, source, IP address, the before and after state as JSON, whether it can be undone, `undone_by` and `undo_of`, and for an approved AI agent call `agent`, `agent_request` and `approved_by`. `before` is a reserved word in MySQL, so the states live in `before_state` and `after_state` |
 | `activity_log_with_undo_settings` | Recorders turned off, retention days, IP mode, payload limit, admin bar, working days and hours, wait between alert messages |
-| `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns |
+| `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns, version 3 the keys that back the common filters |
+| `activity_log_with_undo_scrub` | State of the one-time scrub of secrets from old entries (not autoloaded) |
 | `activity_log_with_undo_cleanup` | State of the upgrade clean-up: status, the options found, entries found and deleted |
 | `activity_log_with_undo_cleanup` (job) | WP-Cron job that keeps deleting those entries in batches until done |
 | `_transient_activity_log_with_undo_*` | The per-option rate-limit counters, the cached table size, and one-time notices |
