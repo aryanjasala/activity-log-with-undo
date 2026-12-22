@@ -351,6 +351,22 @@ class Store {
 	}
 
 	/**
+	 * Entries of options, oldest first, from an ID on. Used by the one-time scrub of secrets.
+	 *
+	 * @param int $after Entries with a higher ID.
+	 * @param int $limit Page size.
+	 * @return Entry[]
+	 */
+	public function option_entries_after( int $after, int $limit ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off scan of the plugin's own table, in batches.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE object_type IN ('option','network_option') AND id > %d ORDER BY id ASC LIMIT %d", Schema::table(), $after, max( 1, $limit ) ), ARRAY_A );
+
+		return array_map( array( Entry::class, 'from_row' ), $rows ? $rows : array() );
+	}
+
+	/**
 	 * Deletes up to $limit entries of the given options.
 	 *
 	 * @param string[] $names Option names; `network:<name>` for network options.
