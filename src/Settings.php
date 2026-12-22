@@ -54,8 +54,7 @@ final class Settings {
 		/**
 		 * Filters the default settings, used until someone saves the settings screen.
 		 *
-		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, restore_points, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
-		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, names_only, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
+		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, restore_points, names_only, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
 		 */
 		$filtered = (array) apply_filters( 'activity_log_with_undo_default_settings', $defaults );
 
