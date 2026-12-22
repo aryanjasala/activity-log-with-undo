@@ -122,6 +122,9 @@ Yes, and the source shows as WP-CLI. Every WP-CLI command is its own change set.
 
 No, on purpose. A link that undoes a change when you click it can be clicked by a mail scanner, or forwarded. The message links to the entry in the log. You sign in and press Undo there.
 
+= Does it keep my API keys and passwords? =
+No. An option whose name looks like a secret (pass, secret, token, api_key, license, salt, private) is stored as a hash. The log says it changed, never what it was, and that change cannot be undone. Entries stored by earlier versions are scrubbed once after the update (or with `wp activity-log-with-undo scrub`). Add names with the `activity_log_with_undo_secret_options` filter.
+
 = Who gets told about a change to something they may not edit? =
 
 Nobody. Each address gets its own message, and what it says is cut down to what that person may edit. A person who may not edit the object reads "A change to something you are not allowed to see", with only who made it and when.
