@@ -9,6 +9,7 @@ namespace AryanX\Axle\ActivityLogWithUndo\Recorders;
 
 use AryanX\Axle\ActivityLogWithUndo\Entry;
 use AryanX\Axle\ActivityLogWithUndo\Payload;
+use AryanX\Axle\ActivityLogWithUndo\Secrets;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -581,8 +582,13 @@ final class OptionsRecorder extends BaseRecorder {
 		$limit  = self::size_limit( $option );
 		$latest = $this->open[ $set ][ $key ] ?? 0;
 
+		// Secrets never reach the log: a hash stands in for them, and such a change cannot be undone.
+		list( $before, $hid_before ) = Secrets::redact( $option, $before );
+		list( $after, $hid_after )   = Secrets::redact( $option, $after );
+		$secret                      = $hid_before || $hid_after;
+
 		if ( $merge && $latest ) {
-			$this->logger->update_after( $latest, $after, $limit );
+			$this->logger->update_after( $latest, $after, $limit, ! $secret );
 			return;
 		}
 
@@ -594,7 +600,7 @@ final class OptionsRecorder extends BaseRecorder {
 		// Translations load at init; a setting changed earlier keeps its name and gets its label when shown.
 		$label    = did_action( 'init' ) ? self::label_for( $option ) : $option;
 		$undoable = ! ( false !== strpos( $event, '_deleted' ) && ( null === $before || false === $before ) );
-		if ( 'network_option_deleted' === $event ) {
+		if ( 'network_option_deleted' === $event || $secret ) {
 			$undoable = false;
 		}
 

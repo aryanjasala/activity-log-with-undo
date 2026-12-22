@@ -40,6 +40,8 @@ final class Access {
 		 *
 		 * Entries that are not allowed show as "a change you cannot see" in the
 		 * log, abilities and WP-CLI, without the object's name or its values.
+		 * For a post that no longer exists, the default needs the post type's
+		 * edit_others_posts capability.
 		 *
 		 * @param bool  $allowed Default: the user may edit the object the entry is about.
 		 * @param Entry $entry   The entry.
@@ -116,6 +118,7 @@ final class Access {
 			case 'user':
 				return $num && get_userdata( $num ) ? current_user_can( 'edit_user', $num ) : current_user_can( 'list_users' );
 			case 'rollback':
+			case 'restore_point':
 			case 'leftovers':
 			case 'config_sync':
 				return current_user_can( 'manage_options' );
@@ -127,7 +130,8 @@ final class Access {
 				return current_user_can( 'edit_post', $num );
 			}
 
-			return $post_type ? current_user_can( $post_type->cap->edit_posts ) : false;
+			// The post is gone, so there is no author to check: seeing what it held takes the right to edit other people's posts of the type.
+			return $post_type ? current_user_can( $post_type->cap->edit_others_posts ) : false;
 		}
 
 		if ( taxonomy_exists( $type ) ) {

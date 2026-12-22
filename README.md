@@ -33,7 +33,7 @@ Activity logs tell you what changed. They do not help you put it back. Activity 
 
 - Settings and widgets: the settings people change on purpose, with the old value written back on Undo. Other plugins' caches, indexes and counters stay out of the log
 - Plugins and themes: activation, deactivation and theme switches undone. An update records the version it replaced; with Axle Smoke Test active and its saved copy still there, it gets an Undo that puts the old files back. Installs and deletions are logged with the reason they cannot be undone, and a deleted plugin or theme links to Leftovers ("See what it left")
-- Users: roles, display name, email and website restored; a new user can be removed, with their content kept
+- Users: roles, display name, email and website restored; a new user nobody has used yet can be removed
 - Content: status changes, trash, edits through the matching revision, slug, parent, author, password, featured image, template, categories and tags, and sticky
 - This post's activity, in the editor: a panel in the post sidebar lists the changes revisions do not keep (status, slug, author, template, featured image, terms, sticky, password) with who, when and Undo. It needs the right to edit that post, and the editor is refreshed after an undo so the next Save does not write the old value back
 - Terms and menus: renamed or deleted terms rebuilt with their posts and meta, and whole menus put back as they were

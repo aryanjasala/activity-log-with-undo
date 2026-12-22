@@ -166,13 +166,28 @@ final class Rollback {
 	/**
 	 * Works out the moment to roll back to.
 	 *
-	 * @param string $to A preset key, an entry number ("just before this change"), or a time in the site's time zone.
+	 * @param string $to A preset key, an entry number ("just before this change"), `point:<entry number>` for a restore point, or a time in the site's time zone.
 	 * @return array{since: string, min_id: int, label: string, timestamp: int}|\WP_Error
 	 */
 	public function resolve( string $to ) {
 		$to = trim( $to );
 		if ( '' === $to ) {
 			return new \WP_Error( 'activity_log_with_undo_rollback_time', __( 'Pick the time to roll back to.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+		}
+
+		if ( 0 === strpos( $to, 'point:' ) ) {
+			$point = $this->store->get( (int) substr( $to, 6 ) );
+			if ( ! $point || RestorePoints::RECORDER !== $point->recorder ) {
+				return new \WP_Error( 'activity_log_with_undo_not_found', __( 'That restore point does not exist.', 'activity-log-with-undo' ), array( 'status' => 404 ) );
+			}
+
+			return array(
+				'since'     => $point->created_gmt,
+				'min_id'    => $point->id + 1,
+				/* translators: %s: name of a restore point. */
+				'label'     => sprintf( __( 'restore point "%s"', 'activity-log-with-undo' ), $point->object_label ),
+				'timestamp' => $point->timestamp(),
+			);
 		}
 
 		$presets = $this->presets();
@@ -251,7 +266,7 @@ final class Rollback {
 	/**
 	 * What a roll back would do.
 	 *
-	 * @param array $args to (preset, entry number or time), user (ID, or '' for everyone), area (recorder ID, or '').
+	 * @param array $args to (preset, entry number or time), until (a time, or '' for now), user (ID, or '' for everyone), area (recorder ID, or '').
 	 * @return array|\WP_Error See the keys below.
 	 */
 	public function plan( array $args ) {
@@ -264,6 +279,19 @@ final class Rollback {
 		$area = sanitize_key( (string) ( $args['area'] ?? '' ) );
 		if ( '' !== $area && ! $this->registry->get( $area ) ) {
 			return new \WP_Error( 'activity_log_with_undo_rollback_area', __( 'That area is not one this plugin logs.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+		}
+
+		$until = '';
+		if ( ! empty( $args['until'] ) ) {
+			try {
+				$end = ( new \DateTimeImmutable( str_replace( 'T', ' ', (string) $args['until'] ), wp_timezone() ) )->getTimestamp();
+			} catch ( \Exception $e ) {
+				return new \WP_Error( 'activity_log_with_undo_rollback_time', __( 'That is not a time WordPress can read. Try a date and time such as 2026-11-13 14:00.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+			}
+			if ( $end <= $when['timestamp'] ) {
+				return new \WP_Error( 'activity_log_with_undo_rollback_time', __( 'The end of the window must be after its start.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+			}
+			$until = gmdate( 'Y-m-d H:i:s', $end );
 		}
 
 		/**
@@ -281,6 +309,7 @@ final class Rollback {
 			$batch = $this->store->find(
 				array(
 					'since'    => $when['since'],
+					'until'    => $until,
 					'min_id'   => $when['min_id'],
 					'user'     => $user,
 					'recorder' => $area,
@@ -306,6 +335,7 @@ final class Rollback {
 		$plan['timestamp'] = $when['timestamp'];
 		$plan['label']     = $when['label'];
 		$plan['to']        = (string) $args['to'];
+		$plan['until']     = $until;
 		$plan['user']      = $user;
 		$plan['area']      = $area;
 		$plan['scanned']   = $scanned;
@@ -327,7 +357,7 @@ final class Rollback {
 		krsort( $found );
 
 		foreach ( $found as $entry ) {
-			if ( 'rollback' === $entry->recorder || $entry->is_undone() ) {
+			if ( 'rollback' === $entry->recorder || RestorePoints::RECORDER === $entry->recorder || $entry->is_undone() ) {
 				continue;
 			}
 			if ( 'undo' === $entry->event && ! $entry->undoable ) {

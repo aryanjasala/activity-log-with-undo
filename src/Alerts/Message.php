@@ -11,6 +11,7 @@ use AryanX\Axle\ActivityLogWithUndo\Access;
 use AryanX\Axle\ActivityLogWithUndo\Admin\LogPage;
 use AryanX\Axle\ActivityLogWithUndo\Entry;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\Registry;
+use AryanX\Axle\ActivityLogWithUndo\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -138,9 +139,11 @@ final class Message {
 			wp_set_current_user( $previous );
 		}
 
-		$item['what']   = self::plain( $what );
-		$item['before'] = $this->value( $entry, $entry->shown_before() );
-		$item['after']  = $this->value( $entry, $entry->shown_after() );
+		$item['what'] = self::plain( $what );
+		if ( ! Settings::names_only( 'alerts' ) ) {
+			$item['before'] = $this->value( $entry, $entry->shown_before() );
+			$item['after']  = $this->value( $entry, $entry->shown_after() );
+		}
 		$item['url']    = LogPage::url( array( 'entry' => $entry->id ) );
 		$item['masked'] = false;
 

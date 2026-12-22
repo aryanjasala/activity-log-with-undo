@@ -196,8 +196,16 @@ final class PluginsRecorder extends BaseRecorder {
 		}
 
 		self::load();
-		if ( 'plugin_deactivated' === $entry->event && is_wp_error( validate_plugin( $entry->object_id ) ) ) {
-			return self::refuse( __( 'The plugin is no longer installed.', 'activity-log-with-undo' ) );
+		if ( 'plugin_deactivated' === $entry->event ) {
+			if ( is_wp_error( validate_plugin( $entry->object_id ) ) ) {
+				return self::refuse( __( 'The plugin is no longer installed.', 'activity-log-with-undo' ) );
+			}
+			if ( function_exists( 'validate_plugin_requirements' ) ) {
+				$requirements = validate_plugin_requirements( $entry->object_id );
+				if ( is_wp_error( $requirements ) ) {
+					return self::refuse( $requirements->get_error_message() );
+				}
+			}
 		}
 
 		return parent::can_undo( $entry );
@@ -240,9 +248,49 @@ final class PluginsRecorder extends BaseRecorder {
 			return true;
 		}
 
+		$checked = self::sandbox( $entry->object_id );
+		if ( $checked instanceof \WP_Error ) {
+			return $checked;
+		}
+
 		$result = activate_plugin( $entry->object_id, '', $network );
 
 		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
+	 * Loads a plugin the way WordPress does before it activates one, so a plugin that no longer loads gives a message and not a blank error.
+	 *
+	 * Checks the PHP and WordPress versions the plugin asks for, then includes its file with
+	 * the output caught. Code that throws is caught too. A fatal error PHP cannot catch still
+	 * ends the request, as it does on the Plugins screen, but the plugin is not saved as active.
+	 *
+	 * @param string $plugin Plugin file.
+	 * @return true|\WP_Error
+	 */
+	private static function sandbox( string $plugin ) {
+		if ( function_exists( 'validate_plugin_requirements' ) ) {
+			$requirements = validate_plugin_requirements( $plugin );
+			if ( is_wp_error( $requirements ) ) {
+				return $requirements;
+			}
+		}
+		if ( ! function_exists( 'plugin_sandbox_scrape' ) ) {
+			return true;
+		}
+
+		ob_start();
+		try {
+			plugin_sandbox_scrape( $plugin );
+		} catch ( \Throwable $error ) {
+			ob_end_clean();
+
+			/* translators: %s: the error the plugin gave. */
+			return self::refuse( sprintf( __( 'The plugin does not load any more, so it was not switched on: %s', 'activity-log-with-undo' ), $error->getMessage() ) );
+		}
+		ob_end_clean();
+
+		return true;
 	}
 
 	/**
