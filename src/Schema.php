@@ -22,7 +22,7 @@ final class Schema {
 	/**
 	 * Bump when the table changes.
 	 */
-	public const DB_VERSION = '2';
+	public const DB_VERSION = '3';
 
 	/**
 	 * Table name for the current site.
@@ -103,7 +103,10 @@ final class Schema {
 				KEY change_set (change_set),
 				KEY object (object_type,object_id(64)),
 				KEY actor (actor_user_id,undoable),
-				KEY event (event)
+				KEY event (event),
+				KEY actor_id (actor_user_id,id),
+				KEY event_id (event,id),
+				KEY type_id (object_type,id)
 			) {$collate};"
 		);
 
@@ -114,6 +117,13 @@ final class Schema {
 			Cleanup::flag();
 		} elseif ( false === $installed ) {
 			Cleanup::nothing_to_do();
+		}
+
+		// Versions before 3 stored secret option values as they were. Replace them with hashes.
+		if ( false !== $installed && version_compare( (string) $installed, '3', '<' ) ) {
+			Cleanup::flag_scrub();
+		} elseif ( false === $installed ) {
+			Cleanup::no_scrub();
 		}
 	}
 
