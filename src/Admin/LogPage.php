@@ -97,6 +97,13 @@ final class LogPage implements Service {
 	private ?PeopleScreen $people;
 
 	/**
+	 * The restore points card of the Roll back tab.
+	 *
+	 * @var PointsCard|null
+	 */
+	private ?PointsCard $points;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Store             $store     Entries.
@@ -107,8 +114,9 @@ final class LogPage implements Service {
 	 * @param Rollback          $rollback  Rolls the site back to a moment.
 	 * @param AlertsScreen|null $alerts The Alerts tab.
 	 * @param PeopleScreen|null $people The By person tab.
+	 * @param PointsCard|null   $points The restore points card.
 	 */
-	public function __construct( Store $store, Registry $registry, Undoer $undoer, Settings $settings, Retention $retention, Rollback $rollback, ?AlertsScreen $alerts = null, ?PeopleScreen $people = null ) {
+	public function __construct( Store $store, Registry $registry, Undoer $undoer, Settings $settings, Retention $retention, Rollback $rollback, ?AlertsScreen $alerts = null, ?PeopleScreen $people = null, ?PointsCard $points = null ) {
 		$this->store     = $store;
 		$this->registry  = $registry;
 		$this->undoer    = $undoer;
@@ -117,6 +125,7 @@ final class LogPage implements Service {
 		$this->rollback  = $rollback;
 		$this->alerts    = $alerts;
 		$this->people    = $people;
+		$this->points    = $points;
 	}
 
 	/**
@@ -662,13 +671,14 @@ final class LogPage implements Service {
 	 * Reads what to roll back to from a request.
 	 *
 	 * @param array $source $_GET or $_POST, already checked by the caller.
-	 * @return array{to: string, until: string, user: int|string, area: string, choice: string, time: string, entry: int}
+	 * @return array{to: string, until: string, user: int|string, area: string, choice: string, time: string, entry: int, point: int}
 	 */
 	private function rollback_request( array $source ): array {
 		$presets = $this->rollback->presets();
 		$choice  = isset( $source['rb_choice'] ) ? sanitize_key( wp_unslash( $source['rb_choice'] ) ) : '';
 		$time    = isset( $source['rb_time'] ) ? sanitize_text_field( wp_unslash( $source['rb_time'] ) ) : '';
 		$entry   = isset( $source['rb_entry'] ) ? absint( $source['rb_entry'] ) : 0;
+		$point   = isset( $source['rb_point'] ) ? absint( $source['rb_point'] ) : 0;
 		$user    = isset( $source['rb_user'] ) && '' !== $source['rb_user'] ? absint( $source['rb_user'] ) : '';
 		$area    = isset( $source['rb_area'] ) ? sanitize_key( wp_unslash( $source['rb_area'] ) ) : '';
 		$until   = isset( $source['rb_until'] ) && 'time' === $choice ? sanitize_text_field( wp_unslash( $source['rb_until'] ) ) : '';
@@ -680,6 +690,8 @@ final class LogPage implements Service {
 			$to = $time;
 		} elseif ( 'entry' === $choice && $entry ) {
 			$to = (string) $entry;
+		} elseif ( 'point' === $choice && $point ) {
+			$to = 'point:' . $point;
 		}
 
 		return array(
@@ -690,6 +702,7 @@ final class LogPage implements Service {
 			'choice' => $choice,
 			'time'   => $time,
 			'entry'  => $entry,
+			'point'  => $point,
 		);
 	}
 
@@ -709,6 +722,7 @@ final class LogPage implements Service {
 					'rb_time'   => $request['time'] ?? '',
 					'rb_entry'  => $request['entry'] ?? 0,
 					'rb_until'  => $request['until'] ?? '',
+					'rb_point'  => $request['point'] ?? 0,
 					'rb_user'   => $request['user'] ?? '',
 					'rb_area'   => $request['area'] ?? '',
 					'rb_go'     => 1,
@@ -823,6 +837,8 @@ final class LogPage implements Service {
 				'ip'             => isset( $_POST['ip'] ) ? sanitize_key( wp_unslash( $_POST['ip'] ) ) : 'masked',
 				'payload_kb'     => isset( $_POST['payload_kb'] ) ? absint( $_POST['payload_kb'] ) : 256,
 				'admin_bar'      => ! empty( $_POST['admin_bar'] ),
+				'restore_points' => ! empty( $_POST['restore_points'] ),
+				'names_only'     => ! empty( $_POST['names_only'] ),
 			)
 		);
 
@@ -1019,6 +1035,10 @@ final class LogPage implements Service {
 		$go      = ! empty( $_GET['rb_go'] ) && '' !== $request['to'];
 		$presets = $this->rollback->presets();
 		$choice  = '' !== $request['choice'] ? $request['choice'] : ( $presets ? (string) array_key_first( $presets ) : 'time' );
+		$points  = $this->points ? $this->points->visible() : array();
+		if ( $this->points ) {
+			$this->points->render();
+		}
 		?>
 		<section class="axle-card">
 			<h2 class="axle-card__title"><?php esc_html_e( 'Go back to', 'activity-log-with-undo' ); ?></h2>
@@ -1040,6 +1060,16 @@ final class LogPage implements Service {
 					<label><input type="radio" name="rb_choice" value="entry" <?php checked( $choice, 'entry' ); ?>> <?php esc_html_e( 'Just before change number', 'activity-log-with-undo' ); ?></label>
 					<label class="screen-reader-text" for="alu-rb-entry"><?php esc_html_e( 'Log entry number', 'activity-log-with-undo' ); ?></label>
 					<input type="number" min="1" class="small-text" id="alu-rb-entry" name="rb_entry" value="<?php echo $request['entry'] ? esc_attr( (string) $request['entry'] ) : ''; ?>">
+					<?php if ( $points ) : ?>
+						<br>
+						<label><input type="radio" name="rb_choice" value="point" <?php checked( $choice, 'point' ); ?>> <?php esc_html_e( 'A restore point', 'activity-log-with-undo' ); ?></label>
+						<label class="screen-reader-text" for="alu-rb-point"><?php esc_html_e( 'Restore point', 'activity-log-with-undo' ); ?></label>
+						<select name="rb_point" id="alu-rb-point">
+							<?php foreach ( $points as $point ) : ?>
+								<option value="<?php echo esc_attr( (string) $point->id ); ?>" <?php selected( $request['point'], $point->id ); ?>><?php echo esc_html( $point->object_label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					<?php endif; ?>
 				</fieldset>
 				<p class="description"><?php esc_html_e( 'Times are in the site time zone. To start from a change, open it in the log and use "Roll back to just before this".', 'activity-log-with-undo' ); ?></p>
 				<div class="axle-toolbar">
@@ -1181,6 +1211,7 @@ final class LogPage implements Service {
 				<input type="hidden" name="rb_time" value="<?php echo esc_attr( $request['time'] ); ?>">
 				<input type="hidden" name="rb_entry" value="<?php echo esc_attr( (string) $request['entry'] ); ?>">
 				<input type="hidden" name="rb_until" value="<?php echo esc_attr( $request['until'] ); ?>">
+				<input type="hidden" name="rb_point" value="<?php echo esc_attr( (string) $request['point'] ); ?>">
 				<input type="hidden" name="rb_user" value="<?php echo esc_attr( (string) $request['user'] ); ?>">
 				<input type="hidden" name="rb_area" value="<?php echo esc_attr( $request['area'] ); ?>">
 				<p><label><input type="checkbox" name="stop" value="1"> <?php esc_html_e( 'Stop at the first change that clashes with a later one', 'activity-log-with-undo' ); ?></label></p>
@@ -1492,6 +1523,20 @@ final class LogPage implements Service {
 					<td>
 						<input type="number" min="1" max="16384" class="small-text" id="alu-payload" name="payload_kb" value="<?php echo esc_attr( (string) $settings['payload_kb'] ); ?>"> <?php esc_html_e( 'KB', 'activity-log-with-undo' ); ?>
 						<p class="description"><?php esc_html_e( 'Bigger before or after values are not stored. The change is still logged, but cannot be undone.', 'activity-log-with-undo' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Restore points', 'activity-log-with-undo' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="restore_points" value="1" <?php checked( $settings['restore_points'] ); ?>> <?php esc_html_e( 'Set a restore point before an import, an update or a bulk action', 'activity-log-with-undo' ); ?></label>
+						<p class="description"><?php esc_html_e( 'At most one an hour, so there is a moment to roll back to. You can also mark one yourself on the Roll back tab.', 'activity-log-with-undo' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Alerts and agents', 'activity-log-with-undo' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="names_only" value="1" <?php checked( $settings['names_only'] ); ?>> <?php esc_html_e( 'Say what changed, without the old and new values', 'activity-log-with-undo' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Applies to alert messages and to what AI agents read through abilities. Open the log screen to see the values.', 'activity-log-with-undo' ); ?></p>
 					</td>
 				</tr>
 				<tr>

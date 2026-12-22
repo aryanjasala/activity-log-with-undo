@@ -310,7 +310,7 @@ final class Command {
 			\WP_CLI::error( 'That log entry does not exist.' );
 		}
 
-		$data   = $this->abilities->details( $entry );
+		$data   = $this->abilities->details( $entry, 'cli' );
 		$format = (string) ( $assoc_args['format'] ?? 'table' );
 		if ( 'table' !== $format ) {
 			\WP_CLI\Utils\format_items( $format, array( $data ), array_keys( $data ) );
@@ -414,7 +414,7 @@ final class Command {
 	 * ## OPTIONS
 	 *
 	 * --to=<time|id>
-	 * : The moment to go back to: a time in the site time zone ("2026-11-13 14:00", "2 hours ago", "yesterday 09:00"), or a log entry number to go back to just before that change.
+	 * : The moment to go back to: a time in the site time zone ("2026-11-13 14:00", "2 hours ago", "yesterday 09:00"), or a log entry number to go back to just before that change, or `point:<id>` for a restore point (see `restore-point list`).
 	 *
 	 * [--by=<user>]
 	 * : Only undo changes by this user: ID, login or email.
@@ -571,6 +571,29 @@ final class Command {
 		$result = $this->retention->purge( $days, PHP_INT_MAX );
 
 		\WP_CLI::success( sprintf( 'Deleted %d entries older than %s UTC.', $result['deleted'], $result['cutoff'] ) );
+	}
+
+	/**
+	 * Replaces secret values in old entries with a hash.
+	 *
+	 * Earlier versions stored the old and new value of every setting, including
+	 * API keys, licence keys and passwords. This goes through the log and
+	 * replaces them. Those entries cannot be undone afterwards. It runs on its
+	 * own in wp-admin after the upgrade; use this to finish it from the shell.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp activity-log-with-undo scrub
+	 */
+	public function scrub(): void {
+		if ( ! $this->cleanup ) {
+			\WP_CLI::error( 'The scrub is not available.' );
+		}
+
+		Cleanup::flag_scrub();
+		$result = $this->cleanup->scrub( PHP_INT_MAX );
+
+		\WP_CLI::success( sprintf( 'Replaced the secrets in %d entries.', $result['changed'] ) );
 	}
 
 	/**

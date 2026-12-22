@@ -7,7 +7,7 @@
 | Settings and widgets (`options`) | `option_added`, `option_updated`, `option_deleted`, and on multisite `network_option_*`, for settings only (see below) | Writes the old value back, removes an added option, adds a deleted one back. A deleted network option is logged only: WordPress has no hook to read it first |
 | Plugins (`plugins`) | `plugin_activated`, `plugin_deactivated`, `plugin_installed`, `plugin_updated`, `plugin_deleted` | Switches the plugin back. An update records the version it replaced (`upgrader_pre_install`) and can be undone when Axle Smoke Test is active and still has its zip of that version: the old files go back, the database changes of the new version do not. Installs and deletions are logged only, because WordPress keeps no copy of the files |
 | Themes (`themes`) | `theme_switched`, `theme_installed`, `theme_updated`, `theme_deleted` | Switches back while the old theme is still installed. An update is undone through Axle Smoke Test, as for plugins. Installs and deletions are logged only |
-| Users and roles (`users`) | `user_role_changed`, `user_updated` (display name, email, website), `user_created`, `user_deleted` | Restores the old set of roles or the old fields. A new user is deleted, with their content given to whoever added them (or to you). Deleted users are logged only |
+| Users and roles (`users`) | `user_role_changed`, `user_updated` (display name, email, website), `user_created`, `user_deleted` | Restores the old set of roles or the old fields. A new user is deleted, with their content given to whoever added them (or to you), but only while the account has no posts, comments or sign-in. Once it has, Undo is refused and you delete it from Users instead. Deleted users are logged only |
 | Content (`posts`) | `post_created`, `post_status_changed`, `post_trashed`, `post_untrashed`, `post_updated` (title, content, excerpt), `post_attributes_changed` (slug, parent, author, password), `post_featured_image_changed`, `post_template_changed`, `post_terms_changed` (one taxonomy at a time; adding to a post's terms is not logged), `post_sticky_changed`, `post_deleted` | Puts the status back; a trashed post returns to its old status. Content edits come back through the matching revision, or the stored fields when there is none. Slug, parent, author, password, featured image, template, terms and sticky are reset. Permanent deletions are logged only |
 | Terms (`terms`) | `term_created`, `term_updated`, `term_deleted` | Deletes a new term, restores name, slug, description and parent, and rebuilds a deleted term with its meta, posts and child terms. With Category & Tag Trash active, a deleted term is restored from its trash instead |
 | Other Axle plugins (`siblings`) | `ctt_merged`, `ctt_restored`, `leftovers_trashed`, `leftovers_restored`, `config_sync_applied`, `block_restore_applied`, logged only while the plugin that makes them is active | A merge is undone by Category & Tag Trash restoring the merged-away term; trashed leftovers by Leftovers restoring the batch; a Config Sync apply by Config Sync undoing the change set. Restores and Block Restore are logged only (the term and the post edit are logged as their own changes) |
@@ -60,6 +60,12 @@ Tools > Activity Log > **By person** answers "what did the freelancer change las
 
 **Download CSV** gives the same lines (first and last time, area, the change in words, how many times, and the log entry numbers). A cell that would read as a spreadsheet formula is quoted. **Preview rolling back these changes** opens the Roll back tab with that person and window filled in, so you see every change and its reason before anything runs. The window ends at the end date, and a later change to the same thing that is not in the window shows as a clash. A report reads up to 2000 entries (`activity_log_with_undo_report_limit`); pick a shorter window past that. From the shell: `wp activity-log-with-undo report --by=<user> --since=<date> --until=<date>`.
 
+## Restore points
+
+A restore point is a named moment in the log, such as "before the redesign". Set one on Tools > Activity Log > **Roll back**, or with `wp activity-log-with-undo restore-point create "before the redesign"`, and roll back to it later in one step: pick it on the Roll back tab or run `wp activity-log-with-undo rollback --to=point:<id>`. The preview and the skipping of clashes work as for any roll back, and changes made before the point are never touched.
+
+The plugin also sets one on its own before an import (`import_start`, WP All Import, the WooCommerce product import), before a plugin or theme update, and before a bulk action on posts, plugins, users, media or comments. It sets at most one an hour, so a long import does not fill the log, and you can turn it off under Settings ("Restore points"). A restore point is a log entry that cannot be undone and is not part of any change set. Setting one needs the roll back capability.
+
 ## Alerts and the daily digest
 
 **Tools > Activity Log > Alerts** sends a message when a kind of change is logged. A rule has:
@@ -104,6 +110,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_panel_undone` | action | `( int $post_id, Entry $entry, array $result )`. A change was undone from the editor panel |
 | `activity_log_with_undo_recorders` | filter | `( Recorder[] $recorders )`. Add your own recorder (anything implementing `AryanX\Axle\ActivityLogWithUndo\Recorders\Recorder`) or remove one. Keyed by recorder ID |
 | `activity_log_with_undo_ignored_options` | filter | `( string[] $patterns )`. Options never logged. `*` matches anything. The plugin's own options stay ignored whatever this returns |
+| `activity_log_with_undo_new_user_activity` | filter | `( array $activity, int $user_id )`. What an account did since it was created (`posts`, `comments`, `signed_in`). Any positive number or true stops the undo of "user created" |
 | `activity_log_with_undo_logged_options` | filter | `( string[] $patterns )`. Options always logged, in every request, on top of the settings. Default none. `*` matches anything |
 | `activity_log_with_undo_setting_options` | filter | `( string[] $patterns, bool $network )`. Options that count as settings, logged when a person changes them. Default: the core settings screens, widgets, theme mods, menu settings. Options registered with `register_setting()` count without being listed |
 | `activity_log_with_undo_is_user_request` | filter | `( bool $user, string $via )`. Whether a person started the request. Default: WP-CLI, or a signed-in user in wp-admin, the REST API, admin-ajax or XML-RPC. Settings changed in other requests are not logged |
@@ -137,6 +144,11 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_can_view_entry` | filter | `( bool $allowed, Entry $entry, int $user_id )`. Whether the current user may see an entry and undo it. Default: they may edit the object it is about (`edit_post` for that post, `edit_term`, `edit_user`, `manage_options` for a setting). Hidden entries show without name or values |
 | `activity_log_with_undo_rollback_capability` | filter | `( string $capability )`. Who can roll the site back. Default: the log capability |
 | `activity_log_with_undo_report_limit` | filter | `( int $limit )`. Log entries a "what did they change" report reads. Default 2000, between 100 and 10000 |
+| `activity_log_with_undo_restore_points_auto` | filter | `( bool $on )`. Whether the plugin sets restore points before imports, updates and bulk edits. Default true, or the saved setting |
+| `activity_log_with_undo_restore_point_interval` | filter | `( int $seconds )`. Seconds between two restore points the plugin sets on its own. Default 3600, at least 60 |
+| `activity_log_with_undo_restore_point_triggers` | filter | `( array $triggers )`. Actions that make the plugin set a restore point: action name => what is about to happen. Default `import_start`, `pmxi_before_xml_import`, `woocommerce_product_import_before_import` |
+| `activity_log_with_undo_restore_point_bulk_actions` | filter | `( string[] $actions )`. Nonce actions of bulk forms that set a restore point. Default `bulk-posts`, `bulk-plugins`, `bulk-users`, `bulk-media`, `bulk-comments` |
+| `activity_log_with_undo_restore_point_created` | action | `( int $entry_id, string $name, bool $auto )`. A restore point was set. `$auto` is true when the plugin set it before a job |
 | `activity_log_with_undo_rollback_presets` | filter | `( array $presets )`. The moments the Roll back tab offers: key => `array( 'label' => string, 'time' => Unix time in the past )`. Default 1 hour ago, this morning (6 am), start of yesterday |
 | `activity_log_with_undo_rollback_batch_size` | filter | `( int $size )`. Change sets undone per request. Default 10, between 1 and 100 |
 | `activity_log_with_undo_rollback_max_entries` | filter | `( int $limit )`. Changes one roll back undoes; the rest wait for the next run. Default 400, at most 500 |
@@ -152,6 +164,9 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_purged` | action | `( int $deleted, string $cutoff )`. Old entries were deleted. `$cutoff` is UTC |
 | `activity_log_with_undo_option_skipped` | action | `( string $option, string $reason )`. A setting change was not logged: `background` (no person started the request) or `rate_limited` |
 | `activity_log_with_undo_cleaned_up` | action | `( int $deleted, string[] $options )`. The upgrade clean-up deleted the last of the entries it found |
+| `activity_log_with_undo_names_only` | filter | `( bool $names_only, string $context )`. Whether alerts (`alerts`) and abilities (`abilities`) name what changed without the old and new values. Default true, or the saved setting. The shell (`cli`, used by `wp activity-log-with-undo show`) always shows values unless you filter it |
+| `activity_log_with_undo_count_cap` | filter | `( int $cap )`. Most entries a list counts. Default 100000. Totals past it are approximate |
+| `activity_log_with_undo_undo_lock_seconds` | filter | `( int $seconds )`. How long an undo holds its lock on an entry. Default 60 |
 | `activity_log_with_undo_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
 | `activity_log_with_undo_alerts_capability` | filter | `( string $capability )`. Who may manage alert rules and send test alerts. Default: the log capability |
 | `activity_log_with_undo_alert_starter_rules` | filter | `( array $starters )`. The starter rules offered on the Alerts tab, rule ID => fields (`name`, `events`, `areas`, `objects`, `condition`, `outside_hours`). They are added turned off |
@@ -254,7 +269,9 @@ wp activity-log-with-undo show <id> [--format=table|json|yaml]
 wp activity-log-with-undo post-activity <post_id> [--limit=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
 wp activity-log-with-undo undo <id>... [--force] [--yes]
 wp activity-log-with-undo report --by=<id|login|email> [--since=<date>] [--until=<date>] [--format=table|csv|json|yaml]
-wp activity-log-with-undo rollback --to=<time|id> [--by=<id|login|email>] [--everyone] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
+wp activity-log-with-undo restore-point create <name> [--porcelain]
+wp activity-log-with-undo restore-point list [--format=table|csv|json|yaml]
+wp activity-log-with-undo rollback --to=<time|id|point:id> [--by=<id|login|email>] [--everyone] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo purge [--older-than=<days>]
 wp activity-log-with-undo cleanup [--dry-run] [--yes] [--format=table|csv|json|yaml]
 wp activity-log-with-undo settings [--retention-days=<n>] [--ip=full|masked|off] [--payload-kb=<n>] [--admin-bar=on|off] [--enable=<recorders>] [--disable=<recorders>] [--format=table|json|yaml]
@@ -267,7 +284,7 @@ wp activity-log-with-undo alerts test <id>
 wp activity-log-with-undo alerts digest
 ```
 
-Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--by` narrows `list` and `rollback` to the changes of one user. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
+Dates take `2026-10-01`, an ISO 8601 time or `"2 days ago"`. `purge --older-than=0` empties the log. `rollback --to` takes a time (`"2026-11-13 14:00"`, `"2 hours ago"`) or a log entry number, meaning just before that change, or `point:<id>` for a restore point. It prints what it would undo, asks, undoes in batches, and logs one entry; `undo` that entry to redo everything. `--by` narrows `list` and `rollback` to the changes of one user. `--area` is one of `options`, `plugins`, `themes`, `users`, `posts`, `terms`, `menus`, `site_editor`, `siblings`. `post-activity` lists the changes the editor panel shows for one post. `undo` lists the other changes saved together and asks before undoing them all, and undoing a new user asks first too, unless `--yes`. Run it with `--user=<login>` so their content has someone to go to. `alerts add` is off unless you pass `--enable`; `--starter` copies one of the starter rules (`new-administrator`, `plugin-removed`, `theme-switched`, `site-address`, `registration-on`, `default-role`). A webhook URL is read when you add the rule and is never printed again. `alerts digest` sends the daily digests now. `cleanup` deletes old entries of options that are not settings (see Upgrading from 1.0.0). Settings registered only in wp-admin are unknown to WP-CLI, so check its list before you confirm.
 
 `--by` used to be called `--user`, and that never worked: WP-CLI keeps `--user` for itself. It runs the command as that user and does not pass the value on, so `list --user=editor` listed every user's changes and `rollback --user=editor` undid every user's changes. A `rollback` with `--user` on the command line stops with an error unless you also pass `--by` (only that user's changes) or `--everyone` (everyone's changes, undone as that user).
 
@@ -290,11 +307,13 @@ A custom recorder implements `Recorder` (`id`, `label`, `events`, `register`, `c
 | Where | Contents |
 | --- | --- |
 | `{prefix}activity_log_with_undo` table | One row per change: time (UTC), change set, event, recorder, object type, ID and name, user ID, source, IP address, the before and after state as JSON, whether it can be undone, `undone_by` and `undo_of`, and for an approved AI agent call `agent`, `agent_request` and `approved_by`. `before` is a reserved word in MySQL, so the states live in `before_state` and `after_state` |
-| `activity_log_with_undo_settings` | Recorders turned off, retention days, IP mode, payload limit, admin bar, working days and hours, wait between alert messages |
+| `activity_log_with_undo_settings` | Recorders turned off, retention days, IP mode, payload limit, admin bar, names only for alerts and abilities, restore points on or off, working days and hours, wait between alert messages |
 | `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns |
 | `activity_log_with_undo_cleanup` | State of the upgrade clean-up: status, the options found, entries found and deleted |
 | `activity_log_with_undo_cleanup` (job) | WP-Cron job that keeps deleting those entries in batches until done |
-| `_transient_activity_log_with_undo_*` | The per-option rate-limit counters, the cached table size, and one-time notices |
+| `_transient_activity_log_with_undo_*` | The per-option rate-limit counters and the cached table size |
+| `activity_log_with_undo_notice` (user meta) | The result of an undo, kept for the next screen, one row per message |
+| `activity_log_with_undo_undo_lock_<id>` | A short lock while an entry is being undone. Deleted when the undo ends |
 | `activity_log_with_undo_purge` | Daily WP-Cron job that deletes old entries |
 | `activity_log_with_undo_rollback_job`, `activity_log_with_undo_rollback_lock` | The roll back in progress (not autoloaded) and its step lock. Both go when it ends; a job nobody touches for an hour is closed by the daily job |
 | `activity_log_with_undo_steps_dismissed` (user meta) | Set when someone hides the "Get started" card |

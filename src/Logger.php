@@ -101,7 +101,8 @@ final class Logger {
 	 *
 	 * @param array $data event, recorder, object_type, object_id, object_label, before, after,
 	 *                    undoable, network (log on the main site), and limit (a lower size
-	 *                    limit in bytes for this entry's states, 0 for the usual one).
+	 *                    limit in bytes for this entry's states, 0 for the usual one), and change_set
+	 *                    (a 32 character ID, for an entry that must not be undone with its neighbours).
 	 * @return int Entry ID, or 0 when nothing was logged.
 	 */
 	public function log( array $data ): int {
@@ -118,6 +119,7 @@ final class Logger {
 				'undoable'     => false,
 				'network'      => false,
 				'limit'        => 0,
+				'change_set'   => '',
 			)
 		);
 
@@ -148,7 +150,7 @@ final class Logger {
 
 		$row = array(
 			'created_gmt'   => current_time( 'mysql', true ),
-			'change_set'    => $this->change_set(),
+			'change_set'    => preg_match( '/^[a-f0-9]{32}$/', (string) $data['change_set'] ) ? (string) $data['change_set'] : $this->change_set(),
 			'event'         => substr( sanitize_key( (string) $data['event'] ), 0, 64 ),
 			'recorder'      => substr( sanitize_key( (string) $data['recorder'] ), 0, 32 ),
 			'object_type'   => substr( sanitize_key( (string) $data['object_type'] ), 0, 32 ),
@@ -203,10 +205,14 @@ final class Logger {
 	 * @param int   $id    Entry ID.
 	 * @param mixed $after New after state.
 	 * @param int   $limit A lower size limit in bytes for this entry, or 0 for the usual one.
+	 * @param bool  $keep_undoable False when the new state holds a secret, so the entry can no longer be undone.
 	 */
-	public function update_after( int $id, $after, int $limit = 0 ): void {
+	public function update_after( int $id, $after, int $limit = 0, bool $keep_undoable = true ): void {
 		$encoded = Payload::encode( $after );
 		$fields  = array( 'after_state' => $encoded );
+		if ( ! $keep_undoable ) {
+			$fields['undoable'] = 0;
+		}
 		if ( null !== $encoded && strlen( $encoded ) > $this->limit( $limit ) ) {
 			$fields = array(
 				'after_state' => Payload::over_limit( strlen( $encoded ) ),
