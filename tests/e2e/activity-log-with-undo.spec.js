@@ -358,17 +358,13 @@ test.describe( 'Activity Log with Undo', () => {
 		expect( option( 'blogdescription' ) ).toBe( 'Just another site' );
 	} );
 
-	test( 'a new user is undone by deleting the account, with their posts given to the admin', async ( { page } ) => {
-		const ids = JSON.parse(
-			wpEval( `
-				wp_set_current_user( 1 );
-				$user = wp_insert_user( array( 'user_login' => 'temp', 'user_email' => 'temp@example.com', 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
-				$post = wp_insert_post( array( 'post_title' => 'By temp', 'post_status' => 'draft', 'post_author' => $user ) );
-				echo wp_json_encode( array( $user, $post ) );
-			` )
-		);
+	test( 'a new user who did nothing is undone by deleting the account', async ( { page } ) => {
+		const id = wpEval( `
+			wp_set_current_user( 1 );
+			echo wp_insert_user( array( 'user_login' => 'temp', 'user_email' => 'temp@example.com', 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
+		` );
 		const entry = latest( 'user_created' );
-		expect( entry ).toMatchObject( { object_id: String( ids[ 0 ] ), user: 'admin' } );
+		expect( entry ).toMatchObject( { object_id: String( id ), user: 'admin' } );
 
 		await page.goto( PAGE );
 		await page.locator( `a.alu-undo[data-alu-entry="${ entry.id }"]` ).click();
@@ -377,9 +373,27 @@ test.describe( 'Activity Log with Undo', () => {
 		await confirmInPlace( page );
 		await expect( page.locator( '.alu-notice' ).first() ).toContainText( /Undid/ );
 
-		expect( wpEval( `echo get_userdata( ${ ids[ 0 ] } ) ? 'exists' : 'gone';` ) ).toBe( 'gone' );
-		expect( wp( 'post', 'get', String( ids[ 1 ] ), '--field=post_author' ) ).toBe( '1' );
+		expect( wpEval( `echo get_userdata( ${ id } ) ? 'exists' : 'gone';` ) ).toBe( 'gone' );
+	} );
+
+	test( 'a new user who wrote a post is not deleted by undo', async () => {
+		const ids = JSON.parse(
+			wpEval( `
+				wp_set_current_user( 1 );
+				$user = wp_insert_user( array( 'user_login' => 'temp2', 'user_email' => 'temp2@example.com', 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
+				$post = wp_insert_post( array( 'post_title' => 'By temp2', 'post_status' => 'draft', 'post_author' => $user ) );
+				echo wp_json_encode( array( $user, $post ) );
+			` )
+		);
+		const entry = latest( 'user_created' );
+		expect( entry.object_id ).toBe( String( ids[ 0 ] ) );
+
+		const result = wpEval( `wp_set_current_user( 1 ); $r = AryanX\\Axle\\ActivityLogWithUndo\\Plugin::instance()->undoer()->undo( ${ entry.id }, false, array( ${ entry.id } ) ); echo is_wp_error( $r ) ? 'refused' : 'done';` );
+		expect( result ).toBe( 'refused' );
+		expect( wpEval( `echo get_userdata( ${ ids[ 0 ] } ) ? 'exists' : 'gone';` ) ).toBe( 'exists' );
+
 		wp( 'post', 'delete', String( ids[ 1 ] ), '--force' );
+		wp( 'user', 'delete', String( ids[ 0 ] ), '--yes', '--reassign=1' );
 	} );
 
 	test( 'global styles saved in the Site Editor go back to the previous version', async ( { page, rest } ) => {
