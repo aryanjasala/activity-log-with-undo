@@ -21,7 +21,7 @@ What it logs, and what Undo does:
 * **Settings and widgets**: the settings people change on purpose. That is everything on the core Settings screens, permalinks, the privacy page, widgets, Customizer settings, and options plugins register with the Settings API. Undo writes the old value back. Other plugins' caches, indexes and counters are left out, and so are settings changed by a cron job or a visitor's page view.
 * **Plugins**: activation and deactivation, undone by switching back. An update is logged with the version it replaced. When Axle Smoke Test is active and still holds its copy of that version, the update gets an Undo that puts the old files back (the database stays as the new version left it). Installs and deletions are logged only, because WordPress keeps no copy of the files. A deleted plugin links to Leftovers, so you can see what it left behind.
 * **Themes**: a theme switch, undone by switching back while the old theme is still installed. Theme updates are handled like plugin updates.
-* **Users**: role changes, display name, email and website, all undoable. Undoing a new user deletes the account and gives their content to whoever added them, after you confirm. Deleted users are logged only.
+* **Users**: role changes, display name, email and website, all undoable. Undoing a new user deletes the account after you confirm, but only while nobody has used it: once it has posts, comments or a sign-in, Undo is refused. Deleted users are logged only.
 * **Posts, pages and other content**: publish, unpublish, trash and restore, edits to the title, content and excerpt, and changes to the slug, parent, author, password, featured image, template, categories, tags and sticky. Content edits come back through the matching revision when the post has one.
 * **Categories, tags and other terms**: new, edited and deleted. A deleted term is rebuilt with its meta, posts and child terms. With Category & Tag Trash active, it is restored from that trash instead.
 * **Menus**: the whole menu with its items is kept before each save, and Undo puts it back.
@@ -63,7 +63,7 @@ Hear about the changes that matter, with a link to the entry in the message. Ope
 
 Send email, a webhook, or both. The webhook gets JSON, or the Slack format that many chat tools accept. Send right away or as one digest a day. A bulk change is one message, and a rule that just sent waits a few minutes before it sends the next one. Every rule has a Send a test button.
 
-Each message says who changed what, with the old and new value. Undo happens on the site after you sign in: there is no undo link in an email or a webhook. The webhook URL is a secret. It is never shown again after you save it, and the abilities and WP-CLI never return it. Each person only reads about what they may edit. Anything else shows as a change they are not allowed to see.
+Each message says who changed what. The old and new value are left out unless you turn off "Say what changed, without the old and new values" in the settings. Undo happens on the site after you sign in: there is no undo link in an email or a webhook. The webhook URL is a secret. It is never shown again after you save it, and the abilities and WP-CLI never return it. Each person only reads about what they may edit. Anything else shows as a change they are not allowed to see.
 
 = Find a change =
 

@@ -824,6 +824,7 @@ final class LogPage implements Service {
 				'payload_kb'     => isset( $_POST['payload_kb'] ) ? absint( $_POST['payload_kb'] ) : 256,
 				'admin_bar'      => ! empty( $_POST['admin_bar'] ),
 				'restore_points' => ! empty( $_POST['restore_points'] ),
+				'names_only'     => ! empty( $_POST['names_only'] ),
 			)
 		);
 
@@ -1506,6 +1507,13 @@ final class LogPage implements Service {
 					<td>
 						<label><input type="checkbox" name="restore_points" value="1" <?php checked( $settings['restore_points'] ); ?>> <?php esc_html_e( 'Set a restore point before an import, an update or a bulk action', 'activity-log-with-undo' ); ?></label>
 						<p class="description"><?php esc_html_e( 'At most one an hour, so there is a moment to roll back to. You can also mark one yourself on the Roll back tab.', 'activity-log-with-undo' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Alerts and agents', 'activity-log-with-undo' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="names_only" value="1" <?php checked( $settings['names_only'] ); ?>> <?php esc_html_e( 'Say what changed, without the old and new values', 'activity-log-with-undo' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Applies to alert messages and to what AI agents read through abilities. Open the log screen to see the values.', 'activity-log-with-undo' ); ?></p>
 					</td>
 				</tr>
 				<tr>

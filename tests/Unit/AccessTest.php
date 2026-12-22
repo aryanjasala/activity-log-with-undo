@@ -49,10 +49,19 @@ final class AccessTest extends LogTestCase {
 	public function test_a_deleted_post_falls_back_to_the_post_types_own_capability(): void {
 		Functions\when( 'post_type_exists' )->justReturn( true );
 		Functions\when( 'get_post' )->justReturn( null );
-		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_pages' ) ) );
-		$this->deny( 'edit_pages' );
+		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_pages', 'edit_others_posts' => 'edit_others_pages' ) ) );
+		$this->deny( 'edit_others_pages' );
 
-		$this->assertFalse( Access::can_view( $this->entry( array( 'object_type' => 'page', 'object_id' => '7' ) ) ) );
+		$this->assertFalse( Access::can_view( $this->entry( array( 'object_type' => 'page', 'object_id' => '7' ) ) ), 'An author who can edit pages still cannot see what other people deleted.' );
+	}
+
+	public function test_a_deleted_post_is_visible_to_someone_who_edits_other_peoples_posts(): void {
+		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'get_post' )->justReturn( null );
+		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_pages', 'edit_others_posts' => 'edit_others_pages' ) ) );
+		$this->deny( 'nothing_relevant' );
+
+		$this->assertTrue( Access::can_view( $this->entry( array( 'object_type' => 'page', 'object_id' => '7' ) ) ) );
 	}
 
 	public function test_a_user_needs_edit_user_for_that_user(): void {

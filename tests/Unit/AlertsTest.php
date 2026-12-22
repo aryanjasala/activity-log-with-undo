@@ -388,7 +388,19 @@ final class AlertsTest extends LogTestCase {
 		$this->assertSame( 1440, $clean['alert_throttle'] );
 	}
 
+	public function test_alerts_name_what_changed_without_values_by_default(): void {
+		$registry = new Registry( array( new FakeRecorder( 'plugins' ) ), $this->settings() );
+		$message  = new Message( $registry );
+		$built    = $message->build( $this->rule(), array( $this->make_entry() ), 'instant', 1 );
+
+		$this->assertFalse( $built['items'][0]['masked'] );
+		$this->assertNotSame( '', $built['items'][0]['what'] );
+		$this->assertSame( '', $built['items'][0]['before'] );
+		$this->assertSame( '', $built['items'][0]['after'] );
+	}
+
 	public function test_an_entry_the_reader_may_not_edit_is_masked_in_the_message(): void {
+		$this->options[ Settings::OPTION ] = array( 'names_only' => false );
 		$registry = new Registry( array( new FakeRecorder( 'plugins' ) ), $this->settings() );
 		$message  = new Message( $registry );
 		$entry    = $this->make_entry();
@@ -409,6 +421,7 @@ final class AlertsTest extends LogTestCase {
 	}
 
 	public function test_values_that_look_like_secrets_and_big_structures_are_not_printed(): void {
+		$this->options[ Settings::OPTION ] = array( 'names_only' => false );
 		$registry = new Registry( array( new FakeRecorder( 'plugins' ) ), $this->settings() );
 		$message  = new Message( $registry );
 		$secret   = $this->make_entry( array( 'object_id' => 'my_api_key', 'before_state' => wp_json_encode_stub( 'old-secret' ), 'after_state' => wp_json_encode_stub( 'new-secret' ) ) );
