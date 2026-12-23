@@ -101,7 +101,8 @@ final class Logger {
 	 *
 	 * @param array $data event, recorder, object_type, object_id, object_label, before, after,
 	 *                    undoable, network (log on the main site), and limit (a lower size
-	 *                    limit in bytes for this entry's states, 0 for the usual one).
+	 *                    limit in bytes for this entry's states, 0 for the usual one), and change_set
+	 *                    (a 32 character ID, for an entry that must not be undone with its neighbours).
 	 * @return int Entry ID, or 0 when nothing was logged.
 	 */
 	public function log( array $data ): int {
@@ -118,6 +119,7 @@ final class Logger {
 				'undoable'     => false,
 				'network'      => false,
 				'limit'        => 0,
+				'change_set'   => '',
 			)
 		);
 
@@ -148,7 +150,7 @@ final class Logger {
 
 		$row = array(
 			'created_gmt'   => current_time( 'mysql', true ),
-			'change_set'    => $this->change_set(),
+			'change_set'    => preg_match( '/^[a-f0-9]{32}$/', (string) $data['change_set'] ) ? (string) $data['change_set'] : $this->change_set(),
 			'event'         => substr( sanitize_key( (string) $data['event'] ), 0, 64 ),
 			'recorder'      => substr( sanitize_key( (string) $data['recorder'] ), 0, 32 ),
 			'object_type'   => substr( sanitize_key( (string) $data['object_type'] ), 0, 32 ),
