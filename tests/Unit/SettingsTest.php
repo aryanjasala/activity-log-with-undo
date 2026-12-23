@@ -26,7 +26,14 @@ final class SettingsTest extends LogTestCase {
 		$this->assertSame( 'masked', $settings->get( 'ip' ) );
 		$this->assertSame( 262144, $settings->payload_limit() );
 		$this->assertFalse( $settings->get( 'admin_bar' ) );
+		$this->assertSame( array(), $settings->get( 'meta_keys' ) );
 		$this->assertTrue( $settings->recorder_enabled( 'options' ) );
+	}
+
+	public function test_custom_field_keys_are_cleaned_when_settings_are_read(): void {
+		$clean = Settings::sanitize( array( 'meta_keys' => "event_*\nprice !" ) );
+
+		$this->assertSame( array( 'event_*', 'price' ), $clean['meta_keys'] );
 	}
 
 	public function test_the_defaults_filter_is_sanitised(): void {

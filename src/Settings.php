@@ -39,6 +39,8 @@ final class Settings {
 			'ip'             => 'masked',
 			'payload_kb'     => 256,
 			'admin_bar'      => false,
+			// Post meta keys logged on top of the SEO plugin keys and ACF fields.
+			'meta_keys'      => array(),
 			// Set a restore point before an import, an update or a bulk action.
 			'restore_points' => true,
 			// Alerts and abilities name what changed without the old and new values.
@@ -54,7 +56,7 @@ final class Settings {
 		/**
 		 * Filters the default settings, used until someone saves the settings screen.
 		 *
-		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, restore_points, names_only, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
+		 * @param array $defaults disabled (recorder IDs), retention_days, ip (full, masked or off), payload_kb, admin_bar, meta_keys (post meta keys), restore_points, names_only, work_days (1 to 7), work_start and work_end (HH:MM, site time), alert_throttle (minutes).
 		 */
 		$filtered = (array) apply_filters( 'activity_log_with_undo_default_settings', $defaults );
 
@@ -93,6 +95,7 @@ final class Settings {
 			'ip'             => in_array( $ip, self::IP_MODES, true ) ? $ip : 'masked',
 			'payload_kb'     => max( 1, min( 16384, (int) ( $settings['payload_kb'] ?? 256 ) ) ),
 			'admin_bar'      => ! empty( $settings['admin_bar'] ),
+			'meta_keys'      => Recorders\MetaKeys::sanitize( $settings['meta_keys'] ?? array() ),
 			'restore_points' => ! array_key_exists( 'restore_points', $settings ) || ! empty( $settings['restore_points'] ),
 			'work_days'      => $days,
 			'work_start'     => $start,

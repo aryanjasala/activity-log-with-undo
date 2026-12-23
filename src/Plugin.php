@@ -174,7 +174,7 @@ final class Plugin {
 			new PluginsRecorder( $this->logger ),
 			new ThemesRecorder( $this->logger ),
 			new UsersRecorder( $this->logger ),
-			new PostsRecorder( $this->logger ),
+			new PostsRecorder( $this->logger, $this->settings ),
 			new TermsRecorder( $this->logger, $ctt ),
 			new MenusRecorder( $this->logger ),
 			new SiteEditorRecorder( $this->logger ),

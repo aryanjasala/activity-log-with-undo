@@ -12,6 +12,7 @@ use AryanX\Axle\ActivityLogWithUndo\Entry;
 use AryanX\Axle\ActivityLogWithUndo\Integrations\Handoff;
 use AryanX\Axle\ActivityLogWithUndo\Logger;
 use AryanX\Axle\ActivityLogWithUndo\Payload;
+use AryanX\Axle\ActivityLogWithUndo\Recorders\MetaKeys;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\OptionsRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\Registry;
 use AryanX\Axle\ActivityLogWithUndo\Retention;
@@ -837,6 +838,7 @@ final class LogPage implements Service {
 				'ip'             => isset( $_POST['ip'] ) ? sanitize_key( wp_unslash( $_POST['ip'] ) ) : 'masked',
 				'payload_kb'     => isset( $_POST['payload_kb'] ) ? absint( $_POST['payload_kb'] ) : 256,
 				'admin_bar'      => ! empty( $_POST['admin_bar'] ),
+				'meta_keys'      => isset( $_POST['meta_keys'] ) ? MetaKeys::sanitize( sanitize_textarea_field( wp_unslash( $_POST['meta_keys'] ) ) ) : array(),
 				'restore_points' => ! empty( $_POST['restore_points'] ),
 				'names_only'     => ! empty( $_POST['names_only'] ),
 			)
@@ -1523,6 +1525,13 @@ final class LogPage implements Service {
 					<td>
 						<input type="number" min="1" max="16384" class="small-text" id="alu-payload" name="payload_kb" value="<?php echo esc_attr( (string) $settings['payload_kb'] ); ?>"> <?php esc_html_e( 'KB', 'activity-log-with-undo' ); ?>
 						<p class="description"><?php esc_html_e( 'Bigger before or after values are not stored. The change is still logged, but cannot be undone.', 'activity-log-with-undo' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="alu-meta-keys"><?php esc_html_e( 'Custom fields', 'activity-log-with-undo' ); ?></label></th>
+					<td>
+						<textarea id="alu-meta-keys" name="meta_keys" rows="4" class="large-text code"><?php echo esc_textarea( implode( "\n", (array) $settings['meta_keys'] ) ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'One custom field key per line, and * matches anything. SEO titles and descriptions (Yoast SEO, Rank Math, All in One SEO, SEOPress) and ACF fields are always logged, with Undo. Add your own keys here. Keys that change on every request, such as caches and counters, should stay out.', 'activity-log-with-undo' ); ?></p>
 					</td>
 				</tr>
 				<tr>

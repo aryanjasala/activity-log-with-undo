@@ -45,6 +45,10 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 The preview lists every change since then, newest first, grouped by area. Each one is marked as will be undone, cannot be undone (with the reason), or clashes with a later change that is not in the list. Nothing happens until you press the button. The run undoes the changes in small batches with a progress bar, skips clashes and tells you which, or stops at the first one if you ask. The roll back is logged as one entry, and Redo on it puts everything back.
 
+= Custom fields =
+
+A bulk edit or an import rewrote the SEO titles of 400 pages, and revisions do not keep that. The title, description and keyword fields of Yoast SEO, Rank Math, All in One SEO and SEOPress, and every ACF field, are logged with their old and new value, and Undo puts the old value back. Add your own keys under Settings > Custom fields. Caches, counters and edit locks stay out.
+
 = What did they change =
 
 A client asks what the freelancer changed last week? Open Tools > Activity Log > By person, pick the person and the dates, and read what they did in words: a post saved ten times is one line, settings saved together are one line. Download it as CSV, or preview rolling back just that person's changes in that window. Changes to things you may not edit are counted and never named. `wp activity-log-with-undo report --by=freelancer --since="7 days ago"` prints the same list.
