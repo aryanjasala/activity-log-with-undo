@@ -4,7 +4,7 @@ Tags: activity log, undo, audit log, revert, history
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,20 @@ Category & Tag Trash keeps deleted terms with their posts and menu links. When i
 9. Activity on this post, in the editor sidebar.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: --until for rollback in WP-CLI and abilities
+* New: undo for custom fields such as SEO titles and ACF
+* New: see what one person changed and roll it back
+* New: restore points to roll back to in one step
+* Fix: alerts and abilities name changes without the values
+* Fix: show the clean-up notice on plugin screens only
+* Fix: cap the count behind a filtered log list
+* Fix: lock an entry while it is undone
+* Fix: a deleted post needs edit_others_posts to be seen
+* Fix: check a plugin loads before undo switches it back on
+* Fix: refuse to undo a new user once the account was used
+* Fix: keep secrets out of the log
 
 = 1.1.0 =
 * New: wrap long code values on small screens and prefix the UI asset handles
