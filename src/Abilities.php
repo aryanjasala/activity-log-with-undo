@@ -280,11 +280,11 @@ final class Abilities implements Service {
 				'properties' => $entry['properties'] + array(
 					'before'        => array(
 						'type'        => array( 'object', 'array', 'string', 'number', 'boolean', 'null' ),
-						'description' => 'State before the change.',
+						'description' => 'State before the change. Null when the site shows names only (the default), and for secrets, which are never returned.',
 					),
 					'after'         => array(
 						'type'        => array( 'object', 'array', 'string', 'number', 'boolean', 'null' ),
-						'description' => 'State after the change.',
+						'description' => 'State after the change. Null when the site shows names only (the default), and for secrets, which are never returned.',
 					),
 					'can_undo'      => array( 'type' => 'boolean' ),
 					'reason'        => array(
@@ -778,10 +778,11 @@ final class Abilities implements Service {
 	/**
 	 * An entry with everything an agent needs before undoing it.
 	 *
-	 * @param Entry $entry Entry.
+	 * @param Entry  $entry   Entry.
+	 * @param string $context abilities, or cli for the shell of the person who runs the site.
 	 * @return array
 	 */
-	public function details( Entry $entry ): array {
+	public function details( Entry $entry, string $context = 'abilities' ): array {
 		if ( ! Access::can_view( $entry ) ) {
 			return Access::mask( $this->summary( $entry ) ) + array(
 				'before'        => null,
@@ -795,10 +796,20 @@ final class Abilities implements Service {
 		}
 
 		$check = $this->undoer->check( $entry->id );
+		$names = Settings::names_only( $context );
 		$data  = $this->summary( $entry ) + array(
-			'before' => $entry->shown_before(),
-			'after'  => $entry->shown_after(),
+			'before' => $names ? null : $entry->shown_before(),
+			'after'  => $names ? null : $entry->shown_after(),
 		);
+		if ( $names && ! $check instanceof \WP_Error ) {
+			// Conflicts list which entries changed since, not their values.
+			$check['conflicts'] = array_map(
+				static function ( array $conflict ): array {
+					return array( 'id' => $conflict['id'] );
+				},
+				$check['conflicts']
+			);
+		}
 
 		if ( $check instanceof \WP_Error ) {
 			return $data + array(

@@ -89,7 +89,18 @@ test.describe( 'Alerts and the daily digest', () => {
 		expect( outsider.message ).not.toContain( 'Changed' );
 		expect( outsider.message ).not.toContain( 'Open it in the log' );
 		expect( admin.message ).toContain( 'Open it in the log' );
-		expect( admin.message ).toContain( 'After: Changed' );
+		// Alerts name the change and leave the values out by default.
+		expect( admin.message ).not.toContain( 'After: Changed' );
+	} );
+
+	test( 'the values are in the message when names only is turned off', () => {
+		capture();
+		wpEval( "update_option( 'activity_log_with_undo_settings', array( 'names_only' => false ) );" );
+		addRule( 'Site title', '--emails=admin@example.test', '--enable' );
+
+		wp( 'option', 'update', 'blogname', 'Changed' );
+
+		expect( mails()[ 0 ].message ).toContain( 'After: Changed' );
 	} );
 
 	test( 'a rule that just sent holds the next change, and a daily rule waits for the digest', async () => {

@@ -310,7 +310,7 @@ final class Command {
 			\WP_CLI::error( 'That log entry does not exist.' );
 		}
 
-		$data   = $this->abilities->details( $entry );
+		$data   = $this->abilities->details( $entry, 'cli' );
 		$format = (string) ( $assoc_args['format'] ?? 'table' );
 		if ( 'table' !== $format ) {
 			\WP_CLI\Utils\format_items( $format, array( $data ), array_keys( $data ) );

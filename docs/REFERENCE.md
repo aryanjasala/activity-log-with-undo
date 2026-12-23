@@ -151,6 +151,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_purged` | action | `( int $deleted, string $cutoff )`. Old entries were deleted. `$cutoff` is UTC |
 | `activity_log_with_undo_option_skipped` | action | `( string $option, string $reason )`. A setting change was not logged: `background` (no person started the request) or `rate_limited` |
 | `activity_log_with_undo_cleaned_up` | action | `( int $deleted, string[] $options )`. The upgrade clean-up deleted the last of the entries it found |
+| `activity_log_with_undo_names_only` | filter | `( bool $names_only, string $context )`. Whether alerts (`alerts`) and abilities (`abilities`) name what changed without the old and new values. Default true, or the saved setting. The shell (`cli`, used by `wp activity-log-with-undo show`) always shows values unless you filter it |
 | `activity_log_with_undo_count_cap` | filter | `( int $cap )`. Most entries a list counts. Default 100000. Totals past it are approximate |
 | `activity_log_with_undo_undo_lock_seconds` | filter | `( int $seconds )`. How long an undo holds its lock on an entry. Default 60 |
 | `activity_log_with_undo_scrubbed` | action | `( int $count )`. The one-time scrub of secrets from old entries finished. `$count` entries held a secret |
@@ -293,7 +294,7 @@ A custom recorder implements `Recorder` (`id`, `label`, `events`, `register`, `c
 | Where | Contents |
 | --- | --- |
 | `{prefix}activity_log_with_undo` table | One row per change: time (UTC), change set, event, recorder, object type, ID and name, user ID, source, IP address, the before and after state as JSON, whether it can be undone, `undone_by` and `undo_of`, and for an approved AI agent call `agent`, `agent_request` and `approved_by`. `before` is a reserved word in MySQL, so the states live in `before_state` and `after_state` |
-| `activity_log_with_undo_settings` | Recorders turned off, retention days, IP mode, payload limit, admin bar, working days and hours, wait between alert messages |
+| `activity_log_with_undo_settings` | Recorders turned off, retention days, IP mode, payload limit, admin bar, names only for alerts and abilities, working days and hours, wait between alert messages |
 | `activity_log_with_undo_db_version` | Table version, for upgrades. Version 2 added the agent columns, version 3 the keys that back the common filters |
 | `activity_log_with_undo_scrub` | State of the one-time scrub of secrets from old entries (not autoloaded) |
 | `activity_log_with_undo_cleanup` | State of the upgrade clean-up: status, the options found, entries found and deleted |

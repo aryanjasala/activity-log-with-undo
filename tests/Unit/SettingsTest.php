@@ -105,4 +105,13 @@ final class SettingsTest extends LogTestCase {
 		$context->ability_ended();
 		$this->assertSame( 'app-password', $context->via() );
 	}
+
+	public function test_names_only_is_on_for_alerts_and_abilities_and_off_for_the_shell(): void {
+		$this->assertTrue( Settings::names_only( 'alerts' ) );
+		$this->assertTrue( Settings::names_only( 'abilities' ) );
+		$this->assertFalse( Settings::names_only( 'cli' ) );
+
+		$this->options[ Settings::OPTION ] = array( 'names_only' => false );
+		$this->assertFalse( Settings::names_only( 'alerts' ) );
+	}
 }
