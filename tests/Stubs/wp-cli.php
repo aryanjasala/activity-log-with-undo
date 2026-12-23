@@ -30,6 +30,10 @@ namespace {
 				return (object) array( 'runtime_config' => self::$runtime );
 			}
 
+			public static function halt( $code ) {
+				throw new \RuntimeException( 'Halt ' . (int) $code );
+			}
+
 			public static function line( $message = '' ) {
 				self::$lines[] = (string) $message;
 			}

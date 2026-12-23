@@ -443,11 +443,22 @@ final class Undoer {
 			return new \WP_Error( 'activity_log_with_undo_cannot_undo', __( 'This change cannot be undone.', 'activity-log-with-undo' ) );
 		}
 
+		// WP-CLI without --user has nobody signed in, so WordPress filters every post it saves as
+		// that of an untrusted writer. An undo puts stored content back and must not rewrite it.
+		$kses = 0 === get_current_user_id() && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		if ( $kses ) {
+			kses_remove_filters();
+		}
+
 		$this->logger->begin_undo( $entry->id );
 		try {
 			$result = $recorder->undo( $entry );
 		} catch ( \Throwable $error ) {
 			$result = new \WP_Error( 'activity_log_with_undo_error', $error->getMessage() );
+		} finally {
+			if ( $kses ) {
+				kses_init_filters();
+			}
 		}
 		$this->registry->flush();
 
