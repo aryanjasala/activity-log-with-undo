@@ -489,12 +489,17 @@ final class Command {
 				'reason'      => $item['reason'],
 			);
 		}
-		if ( $rows ) {
-			\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'created', 'status', 'description', 'reason' ) );
+		// A script reading csv, json or yaml gets the list alone on standard output, empty or not.
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		$table  = 'table' === $format;
+		if ( $rows || ! $table ) {
+			\WP_CLI\Utils\format_items( $format, $rows, array( 'id', 'created', 'status', 'description', 'reason' ) );
 		}
 
 		$counts = $plan['counts'];
-		\WP_CLI::line( sprintf( '%d to undo, %d that cannot be undone, %d that clash with a later change.', $counts['will'], $counts['blocked'], $counts['conflict'] ) );
+		if ( $table ) {
+			\WP_CLI::line( sprintf( '%d to undo, %d that cannot be undone, %d that clash with a later change.', $counts['will'], $counts['blocked'], $counts['conflict'] ) );
+		}
 		if ( $plan['truncated'] ) {
 			\WP_CLI::warning( 'There are more changes since then than the preview reads. Pick a later time to see the rest.' );
 		}
@@ -505,7 +510,9 @@ final class Command {
 			return;
 		}
 		if ( ! $plan['runs'] ) {
-			\WP_CLI::success( 'There is nothing to undo since then.' );
+			if ( $table ) {
+				\WP_CLI::success( 'There is nothing to undo since then.' );
+			}
 			return;
 		}
 
@@ -518,7 +525,9 @@ final class Command {
 		foreach ( $state['skipped'] as $item ) {
 			\WP_CLI::warning( sprintf( '#%d was left as it is: %s', $item['id'], $item['reason'] ) );
 		}
-		\WP_CLI::success( Rollback::message( $state ) . ( $state['summary'] ? sprintf( ' Logged as #%d: undo it to redo everything.', $state['summary'] ) : '' ) );
+		if ( $table ) {
+			\WP_CLI::success( Rollback::message( $state ) . ( $state['summary'] ? sprintf( ' Logged as #%d: undo it to redo everything.', $state['summary'] ) : '' ) );
+		}
 	}
 
 	/**
@@ -641,10 +650,16 @@ final class Command {
 			\WP_CLI::error( 'The clean-up is not available.' );
 		}
 
-		$found = $this->cleanup->scan();
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		$table  = 'table' === $format;
+		$found  = $this->cleanup->scan();
 		if ( ! $found ) {
 			Cleanup::finish( 0 );
-			\WP_CLI::success( 'Nothing to clean up: every option in the log is a setting.' );
+			if ( $table ) {
+				\WP_CLI::success( 'Nothing to clean up: every option in the log is a setting.' );
+			} else {
+				\WP_CLI\Utils\format_items( $format, array(), array( 'option', 'entries' ) );
+			}
 			return;
 		}
 
@@ -655,11 +670,13 @@ final class Command {
 				'entries' => $count,
 			);
 		}
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'option', 'entries' ) );
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'option', 'entries' ) );
 
 		$total = array_sum( $found );
 		if ( \WP_CLI\Utils\get_flag_value( $assoc_args, 'dry-run', false ) ) {
-			\WP_CLI::line( sprintf( '%d entries of %d options would be deleted.', $total, count( $found ) ) );
+			if ( $table ) {
+				\WP_CLI::line( sprintf( '%d entries of %d options would be deleted.', $total, count( $found ) ) );
+			}
 			return;
 		}
 
@@ -667,7 +684,9 @@ final class Command {
 		$result = $this->cleanup->purge( array_keys( $found ), PHP_INT_MAX );
 		Cleanup::finish( $result['deleted'] );
 
-		\WP_CLI::success( sprintf( 'Deleted %d entries.', $result['deleted'] ) );
+		if ( $table ) {
+			\WP_CLI::success( sprintf( 'Deleted %d entries.', $result['deleted'] ) );
+		}
 	}
 
 	/**
@@ -737,7 +756,8 @@ final class Command {
 		}
 
 		$settings = $new ? $this->settings->save( $new ) : $this->settings->all();
-		if ( $new ) {
+		$format   = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( $new && 'table' === $format ) {
 			\WP_CLI::success( 'Settings saved.' );
 		}
 
@@ -749,6 +769,6 @@ final class Command {
 			'payload_kb'     => $settings['payload_kb'],
 			'admin_bar'      => $settings['admin_bar'] ? 'on' : 'off',
 		);
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), array( $row ), array_keys( $row ) );
+		\WP_CLI\Utils\format_items( $format, array( $row ), array_keys( $row ) );
 	}
 }
