@@ -97,6 +97,7 @@ final class Settings {
 			'admin_bar'      => ! empty( $settings['admin_bar'] ),
 			'meta_keys'      => Recorders\MetaKeys::sanitize( $settings['meta_keys'] ?? array() ),
 			'restore_points' => ! array_key_exists( 'restore_points', $settings ) || ! empty( $settings['restore_points'] ),
+			'names_only'     => ! array_key_exists( 'names_only', $settings ) || ! empty( $settings['names_only'] ),
 			'work_days'      => $days,
 			'work_start'     => $start,
 			'work_end'       => $end,
@@ -128,8 +129,7 @@ final class Settings {
 	 * @return bool
 	 */
 	public static function names_only( string $context ): bool {
-		$saved = get_option( self::OPTION, array() );
-		$value = 'cli' !== $context && ( ! is_array( $saved ) || ! array_key_exists( 'names_only', $saved ) || ! empty( $saved['names_only'] ) );
+		$value = 'cli' !== $context && (bool) ( new self() )->get( 'names_only' );
 
 		/**
 		 * Filters whether alerts and abilities show only what changed, not the old and new values.

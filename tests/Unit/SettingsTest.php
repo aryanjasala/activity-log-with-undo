@@ -121,4 +121,31 @@ final class SettingsTest extends LogTestCase {
 		$this->options[ Settings::OPTION ] = array( 'names_only' => false );
 		$this->assertFalse( Settings::names_only( 'alerts' ) );
 	}
+
+	public function test_names_only_can_be_turned_off_and_on_again_from_the_screen(): void {
+		$this->assertTrue( ( new Settings() )->get( 'names_only' ) );
+
+		$this->assertFalse( ( new Settings() )->save( array( 'names_only' => false ) )['names_only'] );
+		$this->assertFalse( $this->options[ Settings::OPTION ]['names_only'] );
+		$this->assertFalse( Settings::names_only( 'alerts' ) );
+
+		( new Settings() )->save( array( 'retention_days' => 30 ) );
+		$this->assertFalse( Settings::names_only( 'abilities' ), 'Saving something else keeps it off.' );
+
+		( new Settings() )->save( array( 'names_only' => true ) );
+		$this->assertTrue( Settings::names_only( 'alerts' ) );
+	}
+
+	public function test_names_only_stays_on_for_settings_saved_without_it(): void {
+		$this->options[ Settings::OPTION ] = array( 'retention_days' => 30 );
+
+		$this->assertTrue( ( new Settings() )->get( 'names_only' ) );
+		$this->assertTrue( Settings::names_only( 'alerts' ) );
+	}
+
+	public function test_the_defaults_filter_reaches_names_only(): void {
+		Filters\expectApplied( 'activity_log_with_undo_default_settings' )->andReturn( array( 'names_only' => false ) );
+
+		$this->assertFalse( Settings::names_only( 'alerts' ) );
+	}
 }
