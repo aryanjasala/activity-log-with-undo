@@ -356,15 +356,19 @@ final class Abilities implements Service {
 		);
 
 		$rollback_input = array(
-			'to'   => array(
+			'to'    => array(
 				'type'        => 'string',
 				'description' => __( 'The moment to go back to: a time in the site time zone such as 2026-11-13 14:00, a preset (hour, morning, yesterday), or a log entry number, to go back to just before that change.', 'activity-log-with-undo' ),
 			),
-			'user' => array(
+			'until' => array(
+				'type'        => 'string',
+				'description' => __( 'Leave changes made after this time alone, to undo only a window. A time in the site time zone, after the start. Default: now.', 'activity-log-with-undo' ),
+			),
+			'user'  => array(
 				'type'        => 'integer',
 				'description' => __( 'Only undo changes made by this user ID.', 'activity-log-with-undo' ),
 			),
-			'area' => array(
+			'area'  => array(
 				'type'        => 'string',
 				'description' => __( 'Only undo changes of one area: options, plugins, themes, users, posts, terms, menus or site_editor.', 'activity-log-with-undo' ),
 			),
@@ -648,9 +652,10 @@ final class Abilities implements Service {
 		$input = (array) $input;
 		$plan  = $this->rollback->plan(
 			array(
-				'to'   => (string) ( $input['to'] ?? '' ),
-				'user' => isset( $input['user'] ) ? (int) $input['user'] : '',
-				'area' => (string) ( $input['area'] ?? '' ),
+				'to'    => (string) ( $input['to'] ?? '' ),
+				'until' => (string) ( $input['until'] ?? '' ),
+				'user'  => isset( $input['user'] ) ? (int) $input['user'] : '',
+				'area'  => (string) ( $input['area'] ?? '' ),
 			)
 		);
 		if ( $plan instanceof \WP_Error ) {
@@ -694,9 +699,10 @@ final class Abilities implements Service {
 		} else {
 			$plan = $this->rollback->plan(
 				array(
-					'to'   => (string) ( $input['to'] ?? '' ),
-					'user' => isset( $input['user'] ) ? (int) $input['user'] : '',
-					'area' => (string) ( $input['area'] ?? '' ),
+					'to'    => (string) ( $input['to'] ?? '' ),
+					'until' => (string) ( $input['until'] ?? '' ),
+					'user'  => isset( $input['user'] ) ? (int) $input['user'] : '',
+					'area'  => (string) ( $input['area'] ?? '' ),
 				)
 			);
 			if ( $plan instanceof \WP_Error ) {

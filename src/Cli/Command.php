@@ -416,6 +416,9 @@ final class Command {
 	 * --to=<time|id>
 	 * : The moment to go back to: a time in the site time zone ("2026-11-13 14:00", "2 hours ago", "yesterday 09:00"), or a log entry number to go back to just before that change, or `point:<id>` for a restore point (see `restore-point list`).
 	 *
+	 * [--until=<time>]
+	 * : Leave changes made after this time alone, to undo only a window. A time in the site time zone, after --to. Default: now.
+	 *
 	 * [--by=<user>]
 	 * : Only undo changes by this user: ID, login or email.
 	 *
@@ -444,6 +447,7 @@ final class Command {
 	 *
 	 *     wp activity-log-with-undo rollback --to="2026-11-13 14:00" --dry-run
 	 *     wp activity-log-with-undo rollback --to=1234 --by=editor --yes
+	 *     wp activity-log-with-undo rollback --to="2026-11-13 14:00" --until="2026-11-13 15:00" --dry-run
 	 *     wp activity-log-with-undo rollback --to="2 hours ago" --user=admin --everyone
 	 *
 	 * @param array $args       Positional arguments.
@@ -460,9 +464,10 @@ final class Command {
 
 		$plan = $this->rollback->plan(
 			array(
-				'to'   => (string) ( $assoc_args['to'] ?? '' ),
-				'user' => $this->user_filter( $assoc_args ),
-				'area' => (string) ( $assoc_args['area'] ?? '' ),
+				'to'    => (string) ( $assoc_args['to'] ?? '' ),
+				'until' => (string) ( $assoc_args['until'] ?? '' ),
+				'user'  => $this->user_filter( $assoc_args ),
+				'area'  => (string) ( $assoc_args['area'] ?? '' ),
 			)
 		);
 		if ( $plan instanceof \WP_Error ) {
