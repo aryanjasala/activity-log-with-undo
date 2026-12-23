@@ -4,7 +4,7 @@ Tags: activity log, undo, audit log, revert, history
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,9 @@ Category & Tag Trash keeps deleted terms with their posts and menu links. When i
 9. Activity on this post, in the editor sidebar.
 
 == Changelog ==
+
+= 1.2.2 =
+* Fix: save the alert setting that leaves out old and new values
 
 = 1.2.1 =
 * Fix: read the log list without the before and after columns
