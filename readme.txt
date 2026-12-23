@@ -4,7 +4,7 @@ Tags: activity log, undo, audit log, revert, history
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,15 @@ Category & Tag Trash keeps deleted terms with their posts and menu links. When i
 9. Activity on this post, in the editor sidebar.
 
 == Changelog ==
+
+= 1.2.1 =
+* Fix: read the log list without the before and after columns
+* Fix: keep backslashes when undoing a profile change
+* Fix: keep post HTML when undo runs without a user
+* Fix: fail the digest command when a digest does not go out
+* Fix: exit with 1 when undo leaves a change in place
+* Fix: keep messages out of csv, json and yaml output
+* Fix: print restore point IDs with --format=ids
 
 = 1.2.0 =
 * New: --until for rollback in WP-CLI and abilities
