@@ -572,6 +572,16 @@
           "--force"
         ]
       ]
+    },
+    {
+      "name": "Tools > Activity Log, By person",
+      "setup": [
+        [
+          "eval",
+          "AryanX\\Axle\\ActivityLogWithUndo\\Plugin::instance()->store()->truncate();"
+        ]
+      ],
+      "url": "/wp-admin/tools.php?page=activity-log-with-undo&tab=people&pe_user=1"
     }
   ],
   "skip": {}

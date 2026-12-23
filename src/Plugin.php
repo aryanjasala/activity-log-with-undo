@@ -10,6 +10,7 @@ namespace AryanX\Axle\ActivityLogWithUndo;
 use AryanX\Axle\ActivityLogWithUndo\Admin\AdminBar;
 use AryanX\Axle\ActivityLogWithUndo\Admin\EditorPanel;
 use AryanX\Axle\ActivityLogWithUndo\Admin\AlertsScreen;
+use AryanX\Axle\ActivityLogWithUndo\Admin\PeopleScreen;
 use AryanX\Axle\ActivityLogWithUndo\Alerts\AlertPrivacy;
 use AryanX\Axle\ActivityLogWithUndo\Alerts\Alerts;
 use AryanX\Axle\ActivityLogWithUndo\Alerts\Delivery;
@@ -22,6 +23,7 @@ use AryanX\Axle\ActivityLogWithUndo\Admin\PointsCard;
 use AryanX\Axle\ActivityLogWithUndo\Cli\AlertsCommand;
 use AryanX\Axle\ActivityLogWithUndo\Cli\RestorePointCommand;
 use AryanX\Axle\ActivityLogWithUndo\Cli\Command;
+use AryanX\Axle\ActivityLogWithUndo\Cli\ReportCommand;
 use AryanX\Axle\ActivityLogWithUndo\Health\SiteHealth;
 use AryanX\Axle\ActivityLogWithUndo\Integrations\CategoryTagTrash;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\MenusRecorder;
@@ -275,6 +277,8 @@ final class Plugin {
 		Schema::maybe_install();
 
 		$abilities = new Abilities( $this->store, $this->registry, $this->undoer, $this->rollback, $this->alert_rules, $this->alerts );
+		$report    = new Report( $this->store, $this->registry );
+		$people    = new PeopleScreen( $this->store, $report );
 		$screen    = new AlertsScreen( $this->alert_rules, $this->alerts, $this->registry, $this->settings );
 		$card      = new PointsCard( $this->points );
 		$services  = array(
@@ -283,7 +287,8 @@ final class Plugin {
 			$this->retention,
 			$this->cleanup,
 			new Privacy( $this->store, $this->registry ),
-			new LogPage( $this->store, $this->registry, $this->undoer, $this->settings, $this->retention, $this->rollback, $screen, $card ),
+			new LogPage( $this->store, $this->registry, $this->undoer, $this->settings, $this->retention, $this->rollback, $screen, $people, $card ),
+			$people,
 			$screen,
 			$card,
 			$this->points,
@@ -304,6 +309,7 @@ final class Plugin {
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'activity-log-with-undo', new Command( $this->store, $this->registry, $this->undoer, $this->retention, $this->settings, $abilities, $this->cleanup, $this->rollback ) );
+			\WP_CLI::add_command( 'activity-log-with-undo report', new ReportCommand( $report ) );
 			\WP_CLI::add_command( 'activity-log-with-undo alerts', new AlertsCommand( $this->alert_rules, $this->alerts ) );
 			\WP_CLI::add_command( 'activity-log-with-undo restore-point', new RestorePointCommand( $this->points ) );
 		}

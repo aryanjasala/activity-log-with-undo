@@ -58,6 +58,12 @@ The **preview** lists every change since then, newest first, grouped by area. Ea
 
 The run undoes change sets newest first, a few per request (the progress bar shows how far it got), and skips clashes and reports them, unless you tick "Stop at the first change that clashes". Changes made by the roll back share one change set with one **Roll back** entry, so Redo on that entry puts everything back. A run handles up to 400 changes; the preview says when some are left for the next run. A roll back nobody finishes can be continued or cancelled on the same tab, and Site Health flags one that has been idle for an hour.
 
+## What did they change
+
+Tools > Activity Log > **By person** answers "what did the freelancer change last week". Pick a person and, if you like, a start and an end date, and the tab lists what they did in words. A post saved ten times is one line, and settings saved together are one line that names them. Changes to things you may not edit are counted, never named.
+
+**Download CSV** gives the same lines (first and last time, area, the change in words, how many times, and the log entry numbers). A cell that would read as a spreadsheet formula is quoted. **Preview rolling back these changes** opens the Roll back tab with that person and window filled in, so you see every change and its reason before anything runs. The window ends at the end date, and a later change to the same thing that is not in the window shows as a clash. A report reads up to 2000 entries (`activity_log_with_undo_report_limit`); pick a shorter window past that. From the shell: `wp activity-log-with-undo report --by=<user> --since=<date> --until=<date>`.
+
 ## Restore points
 
 A restore point is a named moment in the log, such as "before the redesign". Set one on Tools > Activity Log > **Roll back**, or with `wp activity-log-with-undo restore-point create "before the redesign"`, and roll back to it later in one step: pick it on the Roll back tab or run `wp activity-log-with-undo rollback --to=point:<id>`. The preview and the skipping of clashes work as for any roll back, and changes made before the point are never touched.
@@ -142,6 +148,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_default_settings` | filter | `( array $defaults )`. Settings used until someone saves the settings screen: `disabled`, `retention_days`, `ip`, `payload_kb`, `admin_bar` |
 | `activity_log_with_undo_can_view_entry` | filter | `( bool $allowed, Entry $entry, int $user_id )`. Whether the current user may see an entry and undo it. Default: they may edit the object it is about (`edit_post` for that post, `edit_term`, `edit_user`, `manage_options` for a setting). Hidden entries show without name or values |
 | `activity_log_with_undo_rollback_capability` | filter | `( string $capability )`. Who can roll the site back. Default: the log capability |
+| `activity_log_with_undo_report_limit` | filter | `( int $limit )`. Log entries a "what did they change" report reads. Default 2000, between 100 and 10000 |
 | `activity_log_with_undo_restore_points_auto` | filter | `( bool $on )`. Whether the plugin sets restore points before imports, updates and bulk edits. Default true, or the saved setting |
 | `activity_log_with_undo_restore_point_interval` | filter | `( int $seconds )`. Seconds between two restore points the plugin sets on its own. Default 3600, at least 60 |
 | `activity_log_with_undo_restore_point_triggers` | filter | `( array $triggers )`. Actions that make the plugin set a restore point: action name => what is about to happen. Default `import_start`, `pmxi_before_xml_import`, `woocommerce_product_import_before_import` |
@@ -268,6 +275,7 @@ wp activity-log-with-undo list [--event=<event>] [--by=<id|login|email>] [--via=
 wp activity-log-with-undo show <id> [--format=table|json|yaml]
 wp activity-log-with-undo post-activity <post_id> [--limit=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|count|ids]
 wp activity-log-with-undo undo <id>... [--force] [--yes]
+wp activity-log-with-undo report --by=<id|login|email> [--since=<date>] [--until=<date>] [--format=table|csv|json|yaml]
 wp activity-log-with-undo restore-point create <name> [--porcelain]
 wp activity-log-with-undo restore-point list [--format=table|csv|json|yaml]
 wp activity-log-with-undo rollback --to=<time|id|point:id> [--by=<id|login|email>] [--everyone] [--area=<area>] [--stop-on-conflict] [--dry-run] [--yes] [--format=table|csv|json|yaml]
