@@ -404,7 +404,8 @@ final class UsersRecorder extends BaseRecorder {
 				$fields = array_intersect_key( (array) $entry->before(), array_flip( self::FIELDS ) );
 				// The person is getting their own address back, so the "email changed" notice would only confuse them.
 				add_filter( 'send_email_change_email', '__return_false' );
-				$result = wp_update_user( array( 'ID' => $user_id ) + $fields );
+				// wp_update_user() unslashes what it is given, so a backslash in a name would be lost.
+				$result = wp_update_user( wp_slash( array( 'ID' => $user_id ) + $fields ) );
 				remove_filter( 'send_email_change_email', '__return_false' );
 				return is_wp_error( $result ) ? $result : true;
 
