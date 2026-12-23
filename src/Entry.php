@@ -153,12 +153,46 @@ final class Entry {
 	public int $approved_by = 0;
 
 	/**
+	 * Reads the states of an entry that was listed without them.
+	 *
+	 * @var callable|null
+	 */
+	private $states = null;
+
+	/**
+	 * Reads the states when a listed entry is first asked for one.
+	 *
+	 * @param string $name Property.
+	 * @return mixed
+	 */
+	public function __get( $name ) {
+		if ( null === $this->states || ( 'before' !== $name && 'after' !== $name ) ) {
+			return null;
+		}
+		list( $this->before, $this->after ) = ( $this->states )( $this->id );
+		$this->states                       = null;
+
+		return $this->$name;
+	}
+
+	/**
+	 * Keeps isset() true to the stored states.
+	 *
+	 * @param string $name Property.
+	 * @return bool
+	 */
+	public function __isset( $name ) {
+		return null !== $this->__get( $name );
+	}
+
+	/**
 	 * Builds an entry from a database row.
 	 *
-	 * @param array|object $row Row.
+	 * @param array|object  $row    Row.
+	 * @param callable|null $states For a row listed without its states: `( int $id ): array{0: ?string, 1: ?string}`.
 	 * @return Entry
 	 */
-	public static function from_row( $row ): Entry {
+	public static function from_row( $row, ?callable $states = null ): Entry {
 		$row   = (array) $row;
 		$entry = new self();
 
@@ -175,6 +209,11 @@ final class Entry {
 		$entry->ip            = (string) ( $row['ip'] ?? '' );
 		$entry->before        = isset( $row['before_state'] ) ? (string) $row['before_state'] : null;
 		$entry->after         = isset( $row['after_state'] ) ? (string) $row['after_state'] : null;
+		if ( $states ) {
+			// Unset so that the first read goes through __get().
+			unset( $entry->before, $entry->after );
+			$entry->states = $states;
+		}
 		$entry->undoable      = ! empty( $row['undoable'] );
 		$entry->undone_by     = isset( $row['undone_by'] ) ? (int) $row['undone_by'] : null;
 		$entry->undo_of       = isset( $row['undo_of'] ) ? (int) $row['undo_of'] : null;

@@ -20,6 +20,11 @@ class Store {
 	public const CACHE_GROUP = 'activity_log_with_undo';
 
 	/**
+	 * Every column but the two states, which are read only when asked for.
+	 */
+	private const LIST_COLUMNS = 'id, created_gmt, change_set, event, recorder, object_type, object_id, object_label, actor_user_id, actor_via, ip, undoable, undone_by, undo_of, agent, agent_request, approved_by';
+
+	/**
 	 * Most entries a single query returns.
 	 */
 	public const MAX_PER_PAGE = 500;
@@ -138,8 +143,10 @@ class Store {
 
 		if ( false === $cached ) {
 			$table = Schema::table();
+			// The states are long text that would be dragged through every filter and sort, so the list leaves them out.
+			$columns = self::LIST_COLUMNS;
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds only fixed column names and placeholders built in where(), $order is ASC or DESC; the result is cached.
-			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$where} ORDER BY id {$order} LIMIT %d OFFSET %d", array_merge( array( $table ), $values, array( $per_page, $offset ) ) ), ARRAY_A );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT {$columns} FROM %i WHERE {$where} ORDER BY id {$order} LIMIT %d OFFSET %d", array_merge( array( $table ), $values, array( $per_page, $offset ) ) ), ARRAY_A );
 			// Counting every match of a filter on millions of rows takes seconds, so the count stops at a cap.
 			$cap   = self::count_cap();
 			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM (SELECT 1 FROM %i WHERE {$where} LIMIT %d) AS matches", array_merge( array( $table ), $values, array( $cap ) ) ) );
@@ -151,10 +158,38 @@ class Store {
 			wp_cache_set( $key, $cached, self::CACHE_GROUP );
 		}
 
+		$states = $this->states_loader( array_map( 'intval', array_column( $cached['rows'], 'id' ) ) );
+
 		return array(
-			'entries' => array_map( array( Entry::class, 'from_row' ), $cached['rows'] ),
+			'entries' => array_map( static fn( $row ) => Entry::from_row( $row, $states ), $cached['rows'] ),
 			'total'   => (int) $cached['total'],
 		);
+	}
+
+	/**
+	 * Reads the states of a listed page, all of them in one query on the first ask.
+	 *
+	 * @param int[] $ids Entry IDs on the page.
+	 * @return callable `( int $id ): array{0: ?string, 1: ?string}`.
+	 */
+	private function states_loader( array $ids ): callable {
+		$states = null;
+
+		return static function ( int $id ) use ( $ids, &$states ): array {
+			global $wpdb;
+
+			if ( null === $states ) {
+				$states = array();
+				$in     = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a list of placeholders; rows by primary key.
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, before_state, after_state FROM %i WHERE id IN ({$in})", array_merge( array( Schema::table() ), $ids ) ), ARRAY_A );
+				foreach ( (array) $rows as $row ) {
+					$states[ (int) $row['id'] ] = array( $row['before_state'], $row['after_state'] );
+				}
+			}
+
+			return $states[ $id ] ?? array( null, null );
+		};
 	}
 
 	/**
