@@ -305,18 +305,27 @@ final class Alerts implements Service {
 	/**
 	 * Sends each daily rule's digest.
 	 *
-	 * @return int Digests sent.
+	 * @param array $failed Receives one line for each channel that did not take its digest.
+	 * @return int Digests that reached at least one channel.
 	 */
-	public function send_digests(): int {
-		$sent = 0;
+	public function send_digests( array &$failed = array() ): int {
+		$failed = array();
+		$sent   = 0;
 		foreach ( $this->rules->all() as $rule ) {
 			if ( 'daily' !== $rule['mode'] ) {
 				continue;
 			}
 			$entries = $this->take( $rule['id'], 'daily' );
 			if ( $entries && $rule['enabled'] ) {
-				$this->deliver( $rule, $entries, 'digest' );
-				++$sent;
+				$reached = false;
+				foreach ( $this->deliver( $rule, $entries, 'digest' ) as $result ) {
+					if ( $result['ok'] ) {
+						$reached = true;
+					} else {
+						$failed[] = sprintf( '%s (%s): %s', $result['target'], $result['channel'], $result['error'] );
+					}
+				}
+				$sent += (int) $reached;
 			}
 		}
 
