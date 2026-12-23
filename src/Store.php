@@ -139,8 +139,10 @@ class Store {
 		if ( false === $cached ) {
 			$table = Schema::table();
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds only fixed column names and placeholders built in where(), $order is ASC or DESC; the result is cached.
-			$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$where} ORDER BY id {$order} LIMIT %d OFFSET %d", array_merge( array( $table ), $values, array( $per_page, $offset ) ) ), ARRAY_A );
-			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where}", array_merge( array( $table ), $values ) ) );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$where} ORDER BY id {$order} LIMIT %d OFFSET %d", array_merge( array( $table ), $values, array( $per_page, $offset ) ) ), ARRAY_A );
+			// Counting every match of a filter on millions of rows takes seconds, so the count stops at a cap.
+			$cap   = self::count_cap();
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM (SELECT 1 FROM %i WHERE {$where} LIMIT %d) AS matches", array_merge( array( $table ), $values, array( $cap ) ) ) );
 			// phpcs:enable
 			$cached = array(
 				'rows'  => $rows ? $rows : array(),
@@ -153,6 +155,24 @@ class Store {
 			'entries' => array_map( array( Entry::class, 'from_row' ), $cached['rows'] ),
 			'total'   => (int) $cached['total'],
 		);
+	}
+
+	/**
+	 * Most entries a list counts. A filter with more matches reports this number.
+	 *
+	 * @return int
+	 */
+	public static function count_cap(): int {
+		/**
+		 * Filters the most entries the log counts for one list.
+		 *
+		 * Counting every match on a log of millions of rows is slow, so the total
+		 * stops here: pages and totals past it are approximate. The list itself is
+		 * not cut.
+		 *
+		 * @param int $cap Default 100000.
+		 */
+		return max( 100, (int) apply_filters( 'activity_log_with_undo_count_cap', 100000 ) );
 	}
 
 	/**

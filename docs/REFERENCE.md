@@ -151,6 +151,7 @@ The undo is logged like any other change, with `undo_of` pointing at the entry i
 | `activity_log_with_undo_purged` | action | `( int $deleted, string $cutoff )`. Old entries were deleted. `$cutoff` is UTC |
 | `activity_log_with_undo_option_skipped` | action | `( string $option, string $reason )`. A setting change was not logged: `background` (no person started the request) or `rate_limited` |
 | `activity_log_with_undo_cleaned_up` | action | `( int $deleted, string[] $options )`. The upgrade clean-up deleted the last of the entries it found |
+| `activity_log_with_undo_count_cap` | filter | `( int $cap )`. Most entries a list counts. Default 100000. Totals past it are approximate |
 | `activity_log_with_undo_undo_lock_seconds` | filter | `( int $seconds )`. How long an undo holds its lock on an entry. Default 60 |
 | `activity_log_with_undo_scrubbed` | action | `( int $count )`. The one-time scrub of secrets from old entries finished. `$count` entries held a secret |
 | `activity_log_with_undo_scrub_batch_size` | filter | `( int $size )`. Entries the scrub reads per batch. Default 200 |
