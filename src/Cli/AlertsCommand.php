@@ -295,6 +295,14 @@ final class AlertsCommand {
 	 * Sends the daily digests now.
 	 */
 	public function digest(): void {
-		\WP_CLI::success( sprintf( 'Sent %d digest(s).', $this->alerts->send_digests() ) );
+		$failed = array();
+		$sent   = $this->alerts->send_digests( $failed );
+		foreach ( $failed as $line ) {
+			\WP_CLI::warning( $line );
+		}
+		if ( $failed ) {
+			\WP_CLI::error( sprintf( 'Sent %d digest(s). Some did not go through.', $sent ) );
+		}
+		\WP_CLI::success( sprintf( 'Sent %d digest(s).', $sent ) );
 	}
 }
