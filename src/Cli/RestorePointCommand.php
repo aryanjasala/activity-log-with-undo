@@ -105,6 +105,12 @@ final class RestorePointCommand {
 			$this->points->all( 100 )
 		);
 
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'name', 'set', 'by', 'auto', 'changes', 'undoable' ) );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'ids' === $format ) {
+			\WP_CLI::line( implode( ' ', array_column( $rows, 'id' ) ) );
+			return;
+		}
+
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'id', 'name', 'set', 'by', 'auto', 'changes', 'undoable' ) );
 	}
 }
