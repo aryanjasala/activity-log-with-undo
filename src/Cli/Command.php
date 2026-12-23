@@ -392,6 +392,11 @@ final class Command {
 				continue;
 			}
 
+			// An entry left as it was fails the command, so a script does not take it for a full undo.
+			if ( $result['failed'] ) {
+				++$errors;
+			}
+
 			foreach ( $result['failed'] as $failed_id => $message ) {
 				\WP_CLI::warning( sprintf( '#%d was not undone: %s', $failed_id, $message ) );
 			}
