@@ -31,10 +31,12 @@ function activity_log_with_undo_uninstall_site(): void {
 	wp_unschedule_hook( 'activity_log_with_undo_cleanup' );
 	// The "Get started" card's dismissal, kept per user.
 	delete_metadata( 'user', 0, 'activity_log_with_undo_steps_dismissed', '', true );
+	// Results of undos waiting for the next screen.
+	delete_metadata( 'user', 0, 'activity_log_with_undo_notice', '', true );
 
-	// One-time notices waiting for users, rate-limit counters and the cached table size.
+	// Rate-limit counters, the cached table size and the locks of undos that were running.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_activity_log_with_undo_' ) . '%', $wpdb->esc_like( '_transient_timeout_activity_log_with_undo_' ) . '%' ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_activity_log_with_undo_' ) . '%', $wpdb->esc_like( '_transient_timeout_activity_log_with_undo_' ) . '%', $wpdb->esc_like( 'activity_log_with_undo_undo_lock_' ) . '%' ) );
 }
 
 if ( is_multisite() ) {
