@@ -26,6 +26,15 @@ add_filter(
 	}
 );
 
+// A smaller price batch while a test asks for one.
+add_filter(
+	'activity_log_with_undo_price_undo_batch',
+	static function ( $size ) {
+		$low = (int) get_option( 'alu_e2e_price_batch', 0 );
+		return $low > 0 ? $low : $size;
+	}
+);
+
 // A visitor's page view that changes a setting, an always-logged option and an internal one.
 add_action(
 	'template_redirect',
