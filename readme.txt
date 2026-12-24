@@ -45,6 +45,10 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 The preview lists every change since then, newest first, grouped by area. Each one is marked as will be undone, cannot be undone (with the reason), or clashes with a later change that is not in the list. Nothing happens until you press the button. The run undoes the changes in small batches with a progress bar, skips clashes and tells you which, or stops at the first one if you ask. The roll back is logged as one entry, and Redo on it puts everything back.
 
+= WooCommerce prices =
+
+A bulk edit raised 400 prices by the wrong amount. Every change to a regular price, sale price or sale date is logged with the old value, one entry per product or variation. Undo puts the price back through WooCommerce, so the shop, sorting and filtering follow. Undo a whole bulk edit or import in one go: you get a preview for big ones, and products priced again since are left alone. Prices the sale schedule changed are logged and left as they are.
+
 = Custom fields =
 
 A bulk edit or an import rewrote the SEO titles of 400 pages, and revisions do not keep that. The title, description and keyword fields of Yoast SEO, Rank Math, All in One SEO and SEOPress, and every ACF field, are logged with their old and new value, and Undo puts the old value back. Add your own keys under Settings > Custom fields. Caches, counters and edit locks stay out.
@@ -117,6 +121,10 @@ Undo needs the state from before the change. Plugin and theme updates replace fi
 = What happens if someone changed it again after the entry? =
 
 Undo stops and shows what is different between the logged change and now. Use Undo anyway to put the old version back and overwrite the later change, or leave it.
+
+= Does it undo WooCommerce prices? =
+
+Yes: regular price, sale price and sale dates of products and variations, from the product screen, quick edit, bulk edit, the REST API and importers. Stock, the first price of a new product and prices an extension keeps in its own fields (tier or role prices) are not covered.
 
 = Can I roll the whole site back? =
 
