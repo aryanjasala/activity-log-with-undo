@@ -277,6 +277,7 @@ final class Plugin {
 	 */
 	private function register(): void {
 		Schema::maybe_install();
+		SiteTables::register();
 
 		$abilities = new Abilities( $this->store, $this->registry, $this->undoer, $this->rollback, $this->alert_rules, $this->alerts );
 		$report    = new Report( $this->store, $this->registry );
