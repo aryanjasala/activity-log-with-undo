@@ -106,6 +106,11 @@ final class Logger {
 	 * @return int Entry ID, or 0 when nothing was logged.
 	 */
 	public function log( array $data ): int {
+		// Uninstalled earlier in this request: the data, and maybe the files, are gone.
+		if ( defined( 'ACTIVITY_LOG_WITH_UNDO_UNINSTALLED' ) ) {
+			return 0;
+		}
+
 		$data = wp_parse_args(
 			$data,
 			array(

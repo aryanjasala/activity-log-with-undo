@@ -7,6 +7,9 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
+// WP-CLI can uninstall while the plugin is still loaded: nothing may write after this.
+defined( 'ACTIVITY_LOG_WITH_UNDO_UNINSTALLED' ) || define( 'ACTIVITY_LOG_WITH_UNDO_UNINSTALLED', true );
+
 /**
  * Removes Activity Log with Undo data from the current site.
  */
