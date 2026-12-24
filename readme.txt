@@ -4,7 +4,7 @@ Tags: activity log, undo, audit log, revert, history
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -174,6 +174,13 @@ Category & Tag Trash keeps deleted terms with their posts and menu links. When i
 9. Activity on this post, in the editor sidebar.
 
 == Changelog ==
+
+= 1.3.0 =
+* Fix: reject unknown event and area names in alerts add
+* Fix: no database errors when a network site is created or deleted
+* Fix: stop writing once uninstall has run
+* Fix: drop a deleted site's tables on multisite
+* New: undo a product price change
 
 = 1.2.2 =
 * Fix: save the alert setting that leaves out old and new values
