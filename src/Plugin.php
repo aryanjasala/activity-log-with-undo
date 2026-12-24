@@ -31,6 +31,7 @@ use AryanX\Axle\ActivityLogWithUndo\Recorders\NetworkRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\OptionsRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\PluginsRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\PostsRecorder;
+use AryanX\Axle\ActivityLogWithUndo\Recorders\ProductPricesRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\Registry;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\RestorePointsRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\RollbackRecorder;
@@ -176,6 +177,7 @@ final class Plugin {
 			new UsersRecorder( $this->logger ),
 			new PostsRecorder( $this->logger, $this->settings ),
 			new TermsRecorder( $this->logger, $ctt ),
+			new ProductPricesRecorder( $this->logger ),
 			new MenusRecorder( $this->logger ),
 			new SiteEditorRecorder( $this->logger ),
 			new SiblingsRecorder( $this->logger, $ctt ),
