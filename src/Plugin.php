@@ -310,7 +310,7 @@ final class Plugin {
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'activity-log-with-undo', new Command( $this->store, $this->registry, $this->undoer, $this->retention, $this->settings, $abilities, $this->cleanup, $this->rollback ) );
 			\WP_CLI::add_command( 'activity-log-with-undo report', new ReportCommand( $report ) );
-			\WP_CLI::add_command( 'activity-log-with-undo alerts', new AlertsCommand( $this->alert_rules, $this->alerts ) );
+			\WP_CLI::add_command( 'activity-log-with-undo alerts', new AlertsCommand( $this->alert_rules, $this->alerts, $this->registry ) );
 			\WP_CLI::add_command( 'activity-log-with-undo restore-point', new RestorePointCommand( $this->points ) );
 		}
 	}

@@ -9,6 +9,7 @@ namespace AryanX\Axle\ActivityLogWithUndo\Cli;
 
 use AryanX\Axle\ActivityLogWithUndo\Alerts\Alerts;
 use AryanX\Axle\ActivityLogWithUndo\Alerts\Rules;
+use AryanX\Axle\ActivityLogWithUndo\Recorders\Registry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,14 +34,23 @@ final class AlertsCommand {
 	private Alerts $alerts;
 
 	/**
+	 * What can be logged, to check event and area names against.
+	 *
+	 * @var Registry|null
+	 */
+	private ?Registry $registry;
+
+	/**
 	 * Sets up the command.
 	 *
-	 * @param Rules  $rules    Rules.
-	 * @param Alerts $alerts   Sends alerts.
+	 * @param Rules         $rules    Rules.
+	 * @param Alerts        $alerts   Sends alerts.
+	 * @param Registry|null $registry What can be logged.
 	 */
-	public function __construct( Rules $rules, Alerts $alerts ) {
-		$this->rules  = $rules;
-		$this->alerts = $alerts;
+	public function __construct( Rules $rules, Alerts $alerts, ?Registry $registry = null ) {
+		$this->rules    = $rules;
+		$this->alerts   = $alerts;
+		$this->registry = $registry;
 	}
 
 	/**
@@ -177,6 +187,9 @@ final class AlertsCommand {
 				$fields[ $field ] = (string) $assoc_args[ $flag ];
 			}
 		}
+		$this->check_names( $assoc_args, 'events' );
+		$this->check_names( $assoc_args, 'areas' );
+
 		$webhook                 = isset( $assoc_args['webhook'] ) ? (string) $assoc_args['webhook'] : null;
 		$fields['webhook']       = null !== $webhook;
 		$fields['email']         = ! \WP_CLI\Utils\get_flag_value( $assoc_args, 'skip-email', false );
@@ -304,5 +317,22 @@ final class AlertsCommand {
 			\WP_CLI::error( sprintf( 'Sent %d digest(s). Some did not go through.', $sent ) );
 		}
 		\WP_CLI::success( sprintf( 'Sent %d digest(s).', $sent ) );
+	}
+
+	/**
+	 * Stops on an event or area that nothing logs, as a rule with one would never fire.
+	 *
+	 * @param array  $assoc_args Named arguments.
+	 * @param string $flag       events or areas.
+	 */
+	private function check_names( array $assoc_args, string $flag ): void {
+		if ( ! $this->registry || ! isset( $assoc_args[ $flag ] ) ) {
+			return;
+		}
+		$known   = array_map( 'strval', array_keys( 'events' === $flag ? $this->registry->events() : $this->registry->all() ) );
+		$unknown = array_diff( (array) preg_split( '/[\s,]+/', (string) $assoc_args[ $flag ], -1, PREG_SPLIT_NO_EMPTY ), $known );
+		if ( $unknown ) {
+			\WP_CLI::error( sprintf( 'Unknown %s: %s. Use any of: %s.', $flag, implode( ', ', $unknown ), implode( ', ', $known ) ) );
+		}
 	}
 }
