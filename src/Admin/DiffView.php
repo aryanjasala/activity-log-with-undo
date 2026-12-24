@@ -7,6 +7,8 @@
 
 namespace AryanX\Axle\ActivityLogWithUndo\Admin;
 
+use AryanX\Axle\ActivityLogWithUndo\Recorders\ProductPricesRecorder;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -130,7 +132,7 @@ final class DiffView {
 	 * @return array<string, string> Key => label.
 	 */
 	public static function field_labels(): array {
-		$labels = array(
+		$labels                           = array(
 			'post_title'        => __( 'Title', 'activity-log-with-undo' ),
 			'post_content'      => __( 'Content', 'activity-log-with-undo' ),
 			'post_excerpt'      => __( 'Excerpt', 'activity-log-with-undo' ),
@@ -158,7 +160,11 @@ final class DiffView {
 			'stylesheet'        => __( 'Theme', 'activity-log-with-undo' ),
 			'version'           => __( 'Version', 'activity-log-with-undo' ),
 			'url'               => __( 'Address', 'activity-log-with-undo' ),
+			'_regular_price'    => __( 'Regular price', 'activity-log-with-undo' ),
+			'_sale_price'       => __( 'Sale price', 'activity-log-with-undo' ),
 		);
+		$labels['_sale_price_dates_from'] = __( 'Sale starts', 'activity-log-with-undo' );
+		$labels['_sale_price_dates_to']   = __( 'Sale ends', 'activity-log-with-undo' );
 
 		/**
 		 * Filters the names shown for stored fields in the before and after table.
@@ -228,6 +234,9 @@ final class DiffView {
 			if ( $status && ! empty( $status->label ) ) {
 				return esc_html( (string) $status->label );
 			}
+		}
+		if ( isset( ProductPricesRecorder::FIELDS[ $key ] ) && is_scalar( $value ) ) {
+			return esc_html( ProductPricesRecorder::format( $key, (string) $value ) );
 		}
 		if ( is_scalar( $value ) ) {
 			return esc_html( (string) $value );

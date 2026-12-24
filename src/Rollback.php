@@ -8,6 +8,7 @@
 namespace AryanX\Axle\ActivityLogWithUndo;
 
 use AryanX\Axle\ActivityLogWithUndo\Admin\LogPage;
+use AryanX\Axle\ActivityLogWithUndo\Recorders\ProductPricesRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\Registry;
 
 defined( 'ABSPATH' ) || exit;
@@ -167,12 +168,29 @@ final class Rollback {
 	 * Works out the moment to roll back to.
 	 *
 	 * @param string $to A preset key, an entry number ("just before this change"), `point:<entry number>` for a restore point, or a time in the site's time zone.
-	 * @return array{since: string, min_id: int, label: string, timestamp: int}|\WP_Error
+	 * @return array{since: string, min_id: int, label: string, timestamp: int, set?: string}|\WP_Error
 	 */
 	public function resolve( string $to ) {
 		$to = trim( $to );
 		if ( '' === $to ) {
 			return new \WP_Error( 'activity_log_with_undo_rollback_time', __( 'Pick the time to roll back to.', 'activity-log-with-undo' ), array( 'status' => 400 ) );
+		}
+
+		if ( 0 === strpos( $to, 'set:' ) ) {
+			$entry = $this->store->get( (int) substr( $to, 4 ) );
+			if ( ! $entry ) {
+				return new \WP_Error( 'activity_log_with_undo_not_found', __( 'That log entry does not exist.', 'activity-log-with-undo' ), array( 'status' => 404 ) );
+			}
+			$first = $this->store->first_in_set( $entry->change_set );
+
+			return array(
+				'since'     => $entry->created_gmt,
+				'min_id'    => $first > 0 ? $first : $entry->id,
+				'set'       => $entry->change_set,
+				/* translators: %d: entry number. */
+				'label'     => sprintf( __( 'before the changes saved with #%d', 'activity-log-with-undo' ), $entry->id ),
+				'timestamp' => $entry->timestamp(),
+			);
 		}
 
 		if ( 0 === strpos( $to, 'point:' ) ) {
@@ -301,6 +319,7 @@ final class Rollback {
 		 */
 		$scan_limit = max( 10, (int) apply_filters( 'activity_log_with_undo_rollback_scan_limit', 2000 ) );
 
+		$set       = (string) ( $when['set'] ?? '' );
 		$found     = array();
 		$scanned   = 0;
 		$truncated = false;
@@ -308,14 +327,15 @@ final class Rollback {
 		do {
 			$batch = $this->store->find(
 				array(
-					'since'    => $when['since'],
-					'until'    => $until,
-					'min_id'   => $when['min_id'],
-					'user'     => $user,
-					'recorder' => $area,
-					'order'    => 'DESC',
-					'per_page' => Store::MAX_PER_PAGE,
-					'page'     => $page,
+					'change_set' => $set,
+					'since'      => $when['since'],
+					'until'      => $until,
+					'min_id'     => $when['min_id'],
+					'user'       => $user,
+					'recorder'   => $area,
+					'order'      => 'DESC',
+					'per_page'   => Store::MAX_PER_PAGE,
+					'page'       => $page,
 				)
 			);
 			foreach ( $batch['entries'] as $entry ) {
@@ -329,7 +349,7 @@ final class Rollback {
 			}
 		} while ( $scanned < $batch['total'] && $batch['entries'] );
 
-		$plan = $this->classify( $found, $when['since'] );
+		$plan = $this->classify( $found, $when['since'], '' === $set ? self::run_limit() : Store::MAX_PER_PAGE );
 
 		$plan['since']     = $when['since'];
 		$plan['timestamp'] = $when['timestamp'];
@@ -349,9 +369,10 @@ final class Rollback {
 	 *
 	 * @param Entry[] $found Entries, keyed by ID.
 	 * @param string  $since The moment, UTC `Y-m-d H:i:s`.
+	 * @param int     $limit Most changes one run reverses.
 	 * @return array{items: array[], runs: array[], counts: array<string, int>, deferred: int}
 	 */
-	private function classify( array $found, string $since ): array {
+	private function classify( array $found, string $since, int $limit ): array {
 		$items    = array();
 		$eligible = array();
 		krsort( $found );
@@ -424,14 +445,21 @@ final class Rollback {
 					}
 				}
 
-				$will = 0;
-				$bad  = false;
+				$will  = 0;
+				$bad   = false;
+				$left  = array();
+				$price = true;
 				foreach ( $covered as $id ) {
 					$entry = $entries[ $id ];
 					$key   = $entry->recorder . '|' . $entry->object_type . '|' . $entry->object_id;
+					$price = $price && 'product_prices' === $entry->recorder;
 					if ( isset( $blocked[ $id ] ) ) {
 						$status = 'blocked';
 						$reason = $blocked[ $id ]->get_error_message();
+					} elseif ( isset( $clashes[ $id ] ) && ( $newest[ $key ] ?? 0 ) === $id && $this->leaves_changed( $entry ) ) {
+						$status      = 'conflict';
+						$reason      = __( 'Changed again since, so it is left as it is.', 'activity-log-with-undo' );
+						$left[ $id ] = true;
 					} elseif ( isset( $clashes[ $id ] ) && ( $newest[ $key ] ?? 0 ) === $id ) {
 						$status = 'conflict';
 						$reason = __( 'Changed again by something that is not in this list.', 'activity-log-with-undo' );
@@ -447,18 +475,25 @@ final class Rollback {
 						'status' => $status,
 						'reason' => $reason,
 						'set'    => $set,
+						'left'   => isset( $left[ $id ] ),
 					);
 				}
 
-				if ( $will ) {
-					$runs[] = array(
-						'entry'    => $rep,
-						'only'     => $covered,
-						'set'      => $set,
-						'changes'  => $will,
-						'conflict' => $bad,
-						'newest'   => max( $covered ),
-					);
+				// Prices go back a batch per request, so a bulk edit of 400 products never runs in one.
+				$chunks = $price ? array_chunk( $covered, ProductPricesRecorder::undo_batch() ) : array( $covered );
+				foreach ( $chunks as $chunk ) {
+					$changes = $price ? count( array_diff( $chunk, array_keys( $left ) ) ) : $will;
+					if ( $changes ) {
+						$runs[] = array(
+							'entry'    => $price ? (int) reset( $chunk ) : $rep,
+							'only'     => $chunk,
+							'set'      => $set,
+							'changes'  => $changes,
+							'conflict' => $bad,
+							'newest'   => max( $chunk ),
+							'prices'   => $price,
+						);
+					}
 				}
 
 				$remaining = array_values( array_diff( $remaining, $covered, array( $rep ) ) );
@@ -473,7 +508,6 @@ final class Rollback {
 		);
 
 		// Cap one run, so the reversals fit in one change set; the rest waits for the next run.
-		$limit    = self::run_limit();
 		$taken    = 0;
 		$kept     = array();
 		$deferred = 0;
@@ -496,10 +530,12 @@ final class Rollback {
 			'will'     => 0,
 			'blocked'  => 0,
 			'conflict' => 0,
+			'left'     => 0,
 			'sets'     => count( $kept ),
 		);
 		foreach ( $items as $item ) {
 			++$counts[ $item['status'] ];
+			$counts['left'] += empty( $item['left'] ) ? 0 : 1;
 		}
 
 		return array(
@@ -508,6 +544,18 @@ final class Rollback {
 			'counts'   => $counts,
 			'deferred' => $deferred,
 		);
+	}
+
+	/**
+	 * Whether a changed entry is left as it is, and the rest of its set still undone.
+	 *
+	 * @param Entry $entry Entry.
+	 * @return bool
+	 */
+	private function leaves_changed( Entry $entry ): bool {
+		$recorder = $this->registry->get( $entry->recorder );
+
+		return $recorder && method_exists( $recorder, 'leaves_changed' ) && $recorder->leaves_changed( $entry );
 	}
 
 	/**
@@ -655,13 +703,19 @@ final class Rollback {
 						$job['skipped'][] = array(
 							'id'       => (int) $id,
 							'reason'   => (string) $reason,
-							'conflict' => false,
+							'conflict' => in_array( (int) $id, $result['left'], true ),
 						);
+					}
+					if ( ! empty( $result['left'] ) && $job['stop'] ) {
+						$job['state'] = 'stopped';
+						++$job['cursor'];
+						break;
 					}
 				}
 
 				++$job['cursor'];
-				++$done;
+				// One batch of prices is the work of a whole request.
+				$done           = empty( $run['prices'] ) ? $done + 1 : $batch;
 				$job['updated'] = time();
 				update_option( self::JOB_OPTION, $job, false );
 			}

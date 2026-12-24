@@ -230,6 +230,7 @@ final class RollbackTest extends LogTestCase {
 				'will'     => 2,
 				'blocked'  => 1,
 				'conflict' => 0,
+				'left'     => 0,
 				'sets'     => 2,
 			),
 			$plan['counts']

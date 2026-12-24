@@ -102,10 +102,16 @@ final class Logger {
 	 * @param array $data event, recorder, object_type, object_id, object_label, before, after,
 	 *                    undoable, network (log on the main site), and limit (a lower size
 	 *                    limit in bytes for this entry's states, 0 for the usual one), and change_set
-	 *                    (a 32 character ID, for an entry that must not be undone with its neighbours).
+	 *                    (a 32 character ID, for an entry that must not be undone with its neighbours),
+	 *                    and set_size (how many entries the request's change set may hold for this one).
 	 * @return int Entry ID, or 0 when nothing was logged.
 	 */
 	public function log( array $data ): int {
+		// Uninstalled earlier in this request: the data, and maybe the files, are gone.
+		if ( defined( 'ACTIVITY_LOG_WITH_UNDO_UNINSTALLED' ) ) {
+			return 0;
+		}
+
 		$data = wp_parse_args(
 			$data,
 			array(
@@ -120,8 +126,25 @@ final class Logger {
 				'network'      => false,
 				'limit'        => 0,
 				'change_set'   => '',
+				'set_size'     => 0,
 			)
 		);
+
+		// Network entries belong to the main site. Stay there for the whole write: the current site may
+		// be one that was just deleted, with no tables left to read.
+		if ( $data['network'] && is_multisite() && ! is_main_site() ) {
+			switch_to_blog( get_main_site_id() );
+			try {
+				return $this->log( $data );
+			} finally {
+				restore_current_blog();
+			}
+		}
+
+		// A subsite has no log table until the plugin first runs on it, such as while it is being created.
+		if ( is_multisite() && false === get_option( Schema::VERSION_OPTION ) ) {
+			return 0;
+		}
 
 		/**
 		 * Filters whether a change is logged.
@@ -150,7 +173,7 @@ final class Logger {
 
 		$row = array(
 			'created_gmt'   => current_time( 'mysql', true ),
-			'change_set'    => preg_match( '/^[a-f0-9]{32}$/', (string) $data['change_set'] ) ? (string) $data['change_set'] : $this->change_set(),
+			'change_set'    => preg_match( '/^[a-f0-9]{32}$/', (string) $data['change_set'] ) ? (string) $data['change_set'] : $this->change_set( (int) $data['set_size'] ),
 			'event'         => substr( sanitize_key( (string) $data['event'] ), 0, 64 ),
 			'recorder'      => substr( sanitize_key( (string) $data['recorder'] ), 0, 32 ),
 			'object_type'   => substr( sanitize_key( (string) $data['object_type'] ), 0, 32 ),
@@ -168,14 +191,7 @@ final class Logger {
 			'approved_by'   => $agent ? $agent['approved_by'] : 0,
 		);
 
-		$switched = $data['network'] && is_multisite() && ! is_main_site();
-		if ( $switched ) {
-			switch_to_blog( get_main_site_id() );
-		}
 		$id = $this->store->insert( $row );
-		if ( $switched ) {
-			restore_current_blog();
-		}
 
 		if ( ! $id ) {
 			return 0;
@@ -275,9 +291,10 @@ final class Logger {
 	/**
 	 * Change set ID of the current request or undo.
 	 *
+	 * @param int $at_least Size this entry allows, when more than the filtered one.
 	 * @return string
 	 */
-	public function change_set(): string {
+	public function change_set( int $at_least = 0 ): string {
 		/**
 		 * Filters how many entries one change set holds before a new one starts.
 		 *
@@ -285,7 +302,7 @@ final class Logger {
 		 *
 		 * @param int $size Default 100.
 		 */
-		$size = max( 1, (int) apply_filters( 'activity_log_with_undo_change_set_size', 100 ) );
+		$size = max( 1, $at_least, (int) apply_filters( 'activity_log_with_undo_change_set_size', 100 ) );
 
 		if ( '' !== $this->pinned ) {
 			return $this->pinned;
