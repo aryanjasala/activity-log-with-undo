@@ -123,6 +123,22 @@ final class Logger {
 			)
 		);
 
+		// Network entries belong to the main site. Stay there for the whole write: the current site may
+		// be one that was just deleted, with no tables left to read.
+		if ( $data['network'] && is_multisite() && ! is_main_site() ) {
+			switch_to_blog( get_main_site_id() );
+			try {
+				return $this->log( $data );
+			} finally {
+				restore_current_blog();
+			}
+		}
+
+		// A subsite has no log table until the plugin first runs on it, such as while it is being created.
+		if ( is_multisite() && false === get_option( Schema::VERSION_OPTION ) ) {
+			return 0;
+		}
+
 		/**
 		 * Filters whether a change is logged.
 		 *
@@ -168,14 +184,7 @@ final class Logger {
 			'approved_by'   => $agent ? $agent['approved_by'] : 0,
 		);
 
-		$switched = $data['network'] && is_multisite() && ! is_main_site();
-		if ( $switched ) {
-			switch_to_blog( get_main_site_id() );
-		}
 		$id = $this->store->insert( $row );
-		if ( $switched ) {
-			restore_current_blog();
-		}
 
 		if ( ! $id ) {
 			return 0;
