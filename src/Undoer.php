@@ -257,7 +257,7 @@ final class Undoer {
 	 * @param int        $entry_id Entry ID.
 	 * @param bool       $force    Undo even when things changed since.
 	 * @param int[]|null $only     Undo only these entries of the change set. Used by roll backs.
-	 * @return array{undone: int[], failed: array<int, string>, entries: int[], forced: bool}|\WP_Error
+	 * @return array{undone: int[], failed: array<int, string>, entries: int[], forced: bool, left: int[]}|\WP_Error
 	 */
 	public function undo( int $entry_id, bool $force = false, ?array $only = null ) {
 		$locked = $this->lock( $entry_id );
@@ -318,7 +318,7 @@ final class Undoer {
 	 * @param int        $entry_id Entry ID.
 	 * @param bool       $force    Undo even when things changed since.
 	 * @param int[]|null $only     Undo only these entries of the change set.
-	 * @return array{undone: int[], failed: array<int, string>, entries: int[], forced: bool}|\WP_Error
+	 * @return array{undone: int[], failed: array<int, string>, entries: int[], forced: bool, left: int[]}|\WP_Error
 	 */
 	private function undo_locked( int $entry_id, bool $force, ?array $only ) {
 		$check = $this->check( $entry_id, $only );
@@ -326,7 +326,8 @@ final class Undoer {
 			return $check;
 		}
 
-		if ( $check['conflicts'] && ! $force ) {
+		$left = $force ? array() : $this->left_alone( $check, $entry_id, null !== $only );
+		if ( $check['conflicts'] && ! $force && ! $left ) {
 			/**
 			 * Filters the message shown when something changed since the entry was logged.
 			 *
@@ -356,6 +357,10 @@ final class Undoer {
 
 		$this->logger->start_undo_run();
 		foreach ( array_reverse( $check['entries'] ) as $entry ) {
+			if ( isset( $left[ $entry->id ] ) ) {
+				$failed[ $entry->id ] = __( 'Changed again since, so it is left as it is.', 'activity-log-with-undo' );
+				continue;
+			}
 			if ( isset( $check['blocked'][ $entry->id ] ) ) {
 				$failed[ $entry->id ] = $check['blocked'][ $entry->id ]->get_error_message();
 				continue;
@@ -419,6 +424,8 @@ final class Undoer {
 		}
 		$this->logger->finish_undo_run();
 
+		$this->prices_restored( $check, $undone, array_keys( $failed ) );
+
 		if ( ! $undone ) {
 			return new \WP_Error( 'activity_log_with_undo_failed', implode( ' ', array_unique( $failed ) ), array( 'failed' => $failed ) );
 		}
@@ -428,6 +435,72 @@ final class Undoer {
 			'failed'  => $failed,
 			'entries' => $written,
 			'forced'  => $force && (bool) $check['conflicts'],
+			'left'    => array_keys( $left ),
+		);
+	}
+
+	/**
+	 * The entries that changed since and can be left as they are while the rest of the set is undone.
+	 *
+	 * Only when every change that clashes belongs to a recorder that allows it, and something is
+	 * left to undo. A person who undoes one changed entry is told it changed instead.
+	 *
+	 * @param array $check     Result of check().
+	 * @param int   $entry_id  The entry asked for.
+	 * @param bool  $rollback  Whether a roll back is asking, which picks any entry of the set.
+	 * @return array<int, bool> Entry ID => true, or empty when the undo must stop.
+	 */
+	private function left_alone( array $check, int $entry_id, bool $rollback ): array {
+		$by_id = array();
+		foreach ( $check['entries'] as $entry ) {
+			$by_id[ $entry->id ] = $entry;
+		}
+
+		$left = array();
+		foreach ( $check['conflicts'] as $conflict ) {
+			$entry    = $by_id[ (int) $conflict['id'] ] ?? null;
+			$recorder = $entry ? $this->registry->get( $entry->recorder ) : null;
+			if ( ! $recorder || ! method_exists( $recorder, 'leaves_changed' ) || ! $recorder->leaves_changed( $entry ) || ( ! $rollback && $entry->id === $entry_id ) ) {
+				return array();
+			}
+			$left[ $entry->id ] = true;
+		}
+
+		return count( $left ) + count( array_diff_key( $check['blocked'], $left ) ) < count( $by_id ) ? $left : array();
+	}
+
+	/**
+	 * Tells other code which prices an undo put back and which it left.
+	 *
+	 * @param array $check   Result of check().
+	 * @param int[] $undone  Entries undone.
+	 * @param int[] $skipped Entries not undone.
+	 */
+	private function prices_restored( array $check, array $undone, array $skipped ): void {
+		$prices = array();
+		foreach ( $check['entries'] as $entry ) {
+			if ( 'product_prices' === $entry->recorder ) {
+				$prices[ $entry->id ] = true;
+			}
+		}
+		if ( ! $prices ) {
+			return;
+		}
+
+		/**
+		 * Fires after an undo or a roll back step put product prices back.
+		 *
+		 * A roll back fires it once per batch.
+		 *
+		 * @param string $change_set The change set the prices belonged to.
+		 * @param int[]  $done       Entries put back.
+		 * @param int[]  $skipped    Entries left as they are.
+		 */
+		do_action(
+			'activity_log_with_undo_prices_restored',
+			$check['entry']->change_set,
+			array_values( array_filter( $undone, static fn( $id ) => isset( $prices[ $id ] ) ) ),
+			array_values( array_filter( $skipped, static fn( $id ) => isset( $prices[ $id ] ) ) )
 		);
 	}
 

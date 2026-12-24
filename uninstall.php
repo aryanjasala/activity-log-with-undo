@@ -64,3 +64,9 @@ if ( is_multisite() ) {
 } else {
 	activity_log_with_undo_uninstall_site();
 }
+
+// Tables of sites deleted while the plugin was not loaded.
+if ( is_multisite() ) {
+	require_once __DIR__ . '/src/SiteTables.php';
+	\AryanX\Axle\ActivityLogWithUndo\SiteTables::drop_orphaned();
+}

@@ -14,6 +14,7 @@ use AryanX\Axle\ActivityLogWithUndo\Logger;
 use AryanX\Axle\ActivityLogWithUndo\Payload;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\MetaKeys;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\OptionsRecorder;
+use AryanX\Axle\ActivityLogWithUndo\Recorders\ProductPricesRecorder;
 use AryanX\Axle\ActivityLogWithUndo\Recorders\Registry;
 use AryanX\Axle\ActivityLogWithUndo\Retention;
 use AryanX\Axle\ActivityLogWithUndo\Rollback;
@@ -281,6 +282,26 @@ final class LogPage implements Service {
 		 * @param bool     $force   Whether this is Undo anyway.
 		 */
 		$confirm = (string) apply_filters( 'activity_log_with_undo_confirm_message', $confirm, $entry, $also, $force );
+
+		// Many prices go back through the roll back, which shows a preview and works in batches.
+		if ( ! $force && 'product_prices' === $entry->recorder && $count > ProductPricesRecorder::undo_batch() && Rollback::allowed() ) {
+			return sprintf(
+				'<a href="%1$s" class="%2$s alu-undo-set">%3$s</a>',
+				esc_url(
+					self::url(
+						array(
+							'tab'       => 'rollback',
+							'rb_choice' => 'set',
+							'rb_entry'  => $entry->id,
+							'rb_go'     => 1,
+						)
+					)
+				),
+				esc_attr( $as_link ? '' : trim( 'button ' . ( $primary ? 'button-primary' : '' ) ) ),
+				/* translators: %d: number of changes. */
+				esc_html( sprintf( __( 'Undo all %d changes', 'activity-log-with-undo' ), $count ) )
+			);
+		}
 
 		$extra = $force ? 'axle-button--danger alu-undo-anyway' : trim( ( $primary ? 'button-primary' : '' ) . ( $redo ? ' alu-redo' : '' ) );
 		$class = trim( ( $as_link ? 'alu-undo--link' : 'button' ) . ' ' . $extra );
@@ -626,9 +647,15 @@ final class LogPage implements Service {
 		) : null;
 		Notices::add( 'success', $message, $redo );
 
-		if ( $result['failed'] ) {
+		$left = $result['left'] ?? array();
+		if ( $left ) {
+			/* translators: %d: number of changes. */
+			Notices::add( 'warning', sprintf( _n( '%d change was changed again since and is left as it is.', '%d changes were changed again since and are left as they are.', count( $left ), 'activity-log-with-undo' ), count( $left ) ) );
+		}
+		$failed = array_diff_key( $result['failed'], array_flip( $left ) );
+		if ( $failed ) {
 			$lines = array();
-			foreach ( $result['failed'] as $id => $reason ) {
+			foreach ( $failed as $id => $reason ) {
 				$lines[] = '#' . $id . ': ' . $reason;
 			}
 			/* translators: %s: entries and reasons. */
@@ -691,6 +718,8 @@ final class LogPage implements Service {
 			$to = $time;
 		} elseif ( 'entry' === $choice && $entry ) {
 			$to = (string) $entry;
+		} elseif ( 'set' === $choice && $entry ) {
+			$to = 'set:' . $entry;
 		} elseif ( 'point' === $choice && $point ) {
 			$to = 'point:' . $point;
 		}
@@ -1198,7 +1227,7 @@ final class LogPage implements Service {
 			<?php
 		}
 
-		$attempt = $counts['will'] + $counts['conflict'];
+		$attempt = $counts['will'] + $counts['conflict'] - $counts['left'];
 		if ( ! $plan['runs'] ) {
 			echo '<div class="notice notice-info inline"><p>' . esc_html__( 'None of these changes can be undone, so there is nothing to run.', 'activity-log-with-undo' ) . '</p></div>';
 			return;

@@ -57,6 +57,13 @@ final class EntriesTable extends \WP_List_Table {
 	private array $sets = array();
 
 	/**
+	 * Descriptions already worked out, keyed by entry ID: a change set of 400 is named on every one of its rows.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $described = array();
+
+	/**
 	 * Works out what an undo reverses.
 	 *
 	 * @var Undoer|null
@@ -138,7 +145,7 @@ final class EntriesTable extends \WP_List_Table {
 			),
 			'content'  => array(
 				'label'     => __( 'Content', 'activity-log-with-undo' ),
-				'recorders' => array( 'posts', 'terms', 'menus', 'site_editor' ),
+				'recorders' => array( 'posts', 'product_prices', 'terms', 'menus', 'site_editor' ),
 			),
 			'other'    => array(
 				'label'     => __( 'Other plugins', 'activity-log-with-undo' ),
@@ -477,7 +484,8 @@ final class EntriesTable extends \WP_List_Table {
 		$also = array();
 		foreach ( $this->undoer->members_of( $item, $this->sets[ $item->change_set ] ) as $member ) {
 			if ( $member->id !== $item->id ) {
-				$also[] = $this->registry->describe( $member );
+				$this->described[ $member->id ] = $this->described[ $member->id ] ?? $this->registry->describe( $member );
+				$also[]                         = $this->described[ $member->id ];
 			}
 		}
 
