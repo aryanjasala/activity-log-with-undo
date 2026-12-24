@@ -63,6 +63,19 @@ final class Handoff {
 			);
 		}
 
+		if ( 'product_price_changed' === $entry->event ) {
+			// A variation is edited on its parent's screen.
+			$post_id = (int) $entry->object_id;
+			$parent  = 'product_variation' === $entry->object_type ? (int) wp_get_post_parent_id( $post_id ) : 0;
+			$url     = (string) get_edit_post_link( $parent ? $parent : $post_id, 'raw' );
+			if ( '' !== $url ) {
+				$links['product'] = array(
+					'label' => __( 'Open the product', 'activity-log-with-undo' ),
+					'url'   => $url,
+				);
+			}
+		}
+
 		/**
 		 * Filters the links from an entry to other plugins.
 		 *

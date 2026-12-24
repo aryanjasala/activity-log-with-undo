@@ -7,6 +7,9 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
+// WP-CLI can uninstall while the plugin is still loaded: nothing may write after this.
+defined( 'ACTIVITY_LOG_WITH_UNDO_UNINSTALLED' ) || define( 'ACTIVITY_LOG_WITH_UNDO_UNINSTALLED', true );
+
 /**
  * Removes Activity Log with Undo data from the current site.
  */
@@ -60,4 +63,10 @@ if ( is_multisite() ) {
 	} while ( $activity_log_with_undo_sites );
 } else {
 	activity_log_with_undo_uninstall_site();
+}
+
+// Tables of sites deleted while the plugin was not loaded.
+if ( is_multisite() ) {
+	require_once __DIR__ . '/src/SiteTables.php';
+	\AryanX\Axle\ActivityLogWithUndo\SiteTables::drop_orphaned();
 }

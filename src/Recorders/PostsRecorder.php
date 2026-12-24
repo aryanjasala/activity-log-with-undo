@@ -431,6 +431,11 @@ final class PostsRecorder extends BaseRecorder {
 	 * @return bool
 	 */
 	private function field_logged_key( int $post_id, string $key ): bool {
+		// Prices have their own recorder; a custom field pattern such as * must not log them twice.
+		if ( ProductPricesRecorder::woocommerce() && ( '_price' === $key || isset( ProductPricesRecorder::FIELDS[ $key ] ) ) && in_array( get_post_type( $post_id ), array( 'product', 'product_variation' ), true ) ) {
+			return false;
+		}
+
 		return MetaKeys::allowed( $key, $post_id, $this->settings ? (array) $this->settings->get( 'meta_keys' ) : array() );
 	}
 
